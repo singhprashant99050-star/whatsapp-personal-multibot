@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: whatsapp-personal-multibot
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: BOT_MODE
+        value: personal
+      - key: OWNER_NAME
+        value: Prashant
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
