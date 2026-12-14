@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Your Own WhatsApp Bot — Multi-User Builder</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --brand: #2563eb;
+      --green: #16a34a;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #fff;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; color: #cbd5e1; font-size: 13px; }
+    .container {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      display: grid;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .bots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 18px;
+    }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 14px;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+    }
+    button:hover { opacity: 0.92; }
+    button.outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: var(--red); }
+    button.success { background: var(--green); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .pill.ready { background: #dcfce7; color: #166534; }
+    .pill.qr { background: #ffedd5; color: #9a3412; }
+    .pill.error { background: #fee2e2; color: #991b1b; }
+    .qr-box {
+      margin-top: 12px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      background: #f8fafc;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-box img { max-width: 220px; border-radius: 8px; background: #fff; padding: 6px; }
+    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; color: var(--green); }
+    .msg.err { color: var(--red); }
+    .test-out {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🤖 Multi-User WhatsApp Bot Builder</h1>
+      <p>अपना नाम व काम बताएं, अपना अलग QR स्कैन करें और तुरंत अपना अलग WhatsApp AI बॉट पाएं</p>
+    </div>
+    <a href="/" style="background:#334155; color:#fff; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:700; text-decoration:none;">← मेरे पर्सनल बॉट पर वापस जाएं</a>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>नया WhatsApp बॉट बनाएं (अपना अलग स्कैनर पाएं)</h2>
+      <form id="createBotForm">
+        <div class="bots-grid">
+          <div>
+            <label for="botOwnerName">आपका नाम</label>
+            <input id="botOwnerName" type="text" placeholder="जैसे: अमन वर्मा" required />
+            <label for="botBusinessType">आप क्या करते हैं? (काम / बिज़नेस)</label>
+            <input id="botBusinessType" type="text" placeholder="जैसे: Hair Salon, Coaching Center, Mobile Shop, Personal" required />
+            <label for="botLanguage">बॉट की भाषा</label>
+            <select id="botLanguage">
+              <option value="auto">Auto (Hinglish / हिंदी / English — ग्राहक के हिसाब से)</option>
+              <option value="english">English Default (हिंदी पूछने पर हिंदी)</option>
+            </select>
+          </div>
+          <div>
+            <label for="botPurpose">आपको किस चीज़ के लिए बॉट चाहिए व ज़रूरी जानकारी</label>
+            <textarea id="botPurpose" placeholder="जैसे: दुकान सुबह 10 से रात 9 तक खुलती है, पता मेन रोड है। हेयरकट ₹150, फेशियल ₹500। ग्राहकों से अपॉइंटमेंट का समय पूछें और प्यार से बात करें।" required></textarea>
+            <div class="row-actions">
+              <button type="submit">अपना WhatsApp बॉट व QR बनाएं</button>
+            </div>
+            <div class="msg" id="createBotMsg"></div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <h2 style="margin-bottom:12px;">बने हुए अलग-अलग WhatsApp बॉट्स</h2>
+      <div class="bots-grid" id="botsContainer"></div>
+    </section>
+  </main>
+
+  <script>
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    const renderedQrById = new Map();
+    let pollTimer = null;
+
+    function renderBotsList(bots) {
+      const container = document.getElementById("botsContainer");
+      if (!bots.length) {
+        container.innerHTML = '<div class="card" style="color:#64748b;">अभी कोई अलग यूज़र बॉट नहीं बना है—ऊपर फ़ॉर्म भरकर पहला बॉट बनाएं!</div>';
+        return;
+      }
+
+      // Only rebuild cards if bot IDs or statuses changed (avoids QR flicker while scanning)
+      const existingIds = [...container.querySelectorAll("[data-bot-id]")].map((el) => el.dataset.botId);
+      const newIds = bots.map((b) => b.id);
+      const needsRebuild = existingIds.join(",") !== newIds.join(",");
+
+      if (needsRebuild) {
+        renderedQrById.clear();
+        container.innerHTML = bots
+          .map(
+            (b) => `
+          <div class="card" data-bot-id="${b.id}">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div>
+                <h3 style="margin:0; font-size:16px;">${b.ownerName}</h3>
+                <div style="font-size:12px; color:#64748b;">${b.businessType}</div>
+              </div>
+              <span class="pill" data-role="status">loading</span>
+            </div>
+            <p style="font-size:12px; color:#334155; background:#f8fafc; padding:8px; border-radius:8px; margin:10px 0 0;">${b.purpose || "—"}</p>
+            <div class="qr-box" data-role="qrBox">QR लोड हो रहा है...</div>
+            <div data-role="pairingWrap" style="margin-top:8px;">
+              <div style="display:flex; gap:6px;">
+                <input type="tel" data-role="pairPhone" placeholder="Pairing Code के लिए नंबर" style="flex:1; padding:6px 8px; font-size:12px;" />
+                <button type="button" class="outline" onclick="getPairCode('${b.id}')">कोड पाएं</button>
+              </div>
+              <div data-role="pairOut" style="font-size:12px; font-weight:700; color:#1d4ed8; margin-top:4px;"></div>
+            </div>
+            <div class="row-actions">
+              <button type="button" data-role="onBtn" class="success" onclick="toggleBot('${b.id}', true)">✅ ON</button>
+              <button type="button" data-role="offBtn" class="danger" onclick="toggleBot('${b.id}', false)">⛔ OFF</button>
+              <button type="button" class="outline" onclick="restartBot('${b.id}', true)">🚪 Logout / नया QR</button>
+              <button type="button" class="outline" onclick="stopBot('${b.id}')">⏹️ Stop</button>
+              <button type="button" class="outline" style="color:#dc2626;" onclick="deleteBot('${b.id}')">🗑️ Delete</button>
+            </div>
+            <div style="margin-top:10px; border-top:1px solid #e2e8f0; padding-top:8px;">
+              <div style="display:flex; gap:6px;">
+                <input type="text" data-role="testMsg" placeholder="इस बॉट से टेस्ट सवाल पूछें..." style="flex:1; padding:6px 8px; font-size:12px;" />
+                <button type="button" onclick="testBot('${b.id}')">टेस्ट</button>
+              </div>
+              <div class="test-out" data-role="testOut" style="display:none;"></div>
+            </div>
+          </div>`
+          )
+          .join("");
+      }
+
+      for (const b of bots) {
+        const card = container.querySelector(`[data-bot-id="${b.id}"]`);
+        if (!card) continue;
+        const rt = b.runtime;
+        const statusEl = card.querySelector('[data-role="status"]');
+        statusEl.className = `pill ${rt.status === "ready" ? "ready" : rt.status === "qr" || rt.status === "authenticated" ? "qr" : rt.status === "error" ? "error" : ""}`;
+        statusEl.textContent =
+          rt.status === "ready"
+            ? `Connected (${rt.connectedPhone})`
+            : rt.status === "qr"
+            ? "Scan QR"
+            : rt.status;
+
+        card.querySelector('[data-role="onBtn"]').style.opacity = b.autoReplyEnabled ? "1" : "0.5";
+        card.querySelector('[data-role="offBtn"]').style.opacity = b.autoReplyEnabled ? "0.5" : "1";
+
+        const qrBox = card.querySelector('[data-role="qrBox"]');
+        const pairingWrap = card.querySelector('[data-role="pairingWrap"]');
+        if (rt.status === "ready") {
+          pairingWrap.style.display = "none";
+          if (renderedQrById.get(b.id) !== "ready") {
+            qrBox.innerHTML = `<div style="color:#16a34a; font-weight:700;">✅ WhatsApp जुड़ा है (${rt.connectedPhone})</div><div style="font-size:12px; color:#64748b;">ऑटो-रिप्लाई: ${b.autoReplyEnabled ? "ON" : "OFF"}</div>`;
+            renderedQrById.set(b.id, "ready");
+          }
+        } else {
+          pairingWrap.style.display = "block";
+          if (rt.qrDataUrl) {
+            if (renderedQrById.get(b.id) !== rt.qrDataUrl) {
+              qrBox.innerHTML = `<img src="${rt.qrDataUrl}" alt="QR for ${b.ownerName}" /><div style="font-size:12px; margin-top:6px;">WhatsApp → Linked Devices से स्कैन करें</div>`;
+              renderedQrById.set(b.id, rt.qrDataUrl);
+            }
+          } else {
+            const stateKey = `state:${rt.status}:${rt.lastError || ""}`;
+            if (renderedQrById.get(b.id) !== stateKey) {
+              qrBox.innerHTML = `<div style="font-size:13px; color:#64748b;">स्टेटस: ${rt.status}${rt.lastError ? " — " + rt.lastError : ""}</div>`;
+              renderedQrById.set(b.id, stateKey);
+            }
+          }
+        }
+        if (rt.pairingCode) {
+          card.querySelector('[data-role="pairOut"]').textContent = `कोड: ${rt.pairingCode}`;
+        }
+      }
+    }
+
+    async function loadBots() {
+      let delay = 4000;
+      try {
+        const res = await api("/api/bots");
+        renderBotsList(res.bots || []);
+        if ((res.bots || []).some((b) => b.runtime.status === "initializing" || b.runtime.status === "qr")) {
+          delay = 1500;
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(loadBots, delay);
+      }
+    }
+
+    document.getElementById("createBotForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("createBotMsg");
+      msg.className = "msg";
+      msg.textContent = "बॉट और QR स्कैनर बन रहा है...";
+      try {
+        await api("/api/bots", {
+          method: "POST",
+          body: JSON.stringify({
+            ownerName: document.getElementById("botOwnerName").value,
+            businessType: document.getElementById("botBusinessType").value,
+            purpose: document.getElementById("botPurpose").value,
+            languagePreference: document.getElementById("botLanguage").value
+          })
+        });
+        msg.textContent = "बॉट बन गया! नीचे आपका अलग QR कोड कुछ सेकंड में दिख जाएगा।";
+        document.getElementById("createBotForm").reset();
+        loadBots();
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err.message;
+      }
+    });
+
+    async function toggleBot(id, enabled) {
+      await api(`/api/bots/${id}/toggle`, {
+        method: "POST",
+        body: JSON.stringify({ autoReplyEnabled: enabled })
+      });
+      loadBots();
+    }
+
+    async function getPairCode(id) {
+      const card = document.querySelector(`[data-bot-id="${id}"]`);
+      const phone = card.querySelector('[data-role="pairPhone"]').value;
+      const out = card.querySelector('[data-role="pairOut"]');
+      out.textContent = "कोड बन रहा है...";
+      try {
+        const res = await api(`/api/bots/${id}/pairing-code`, {
+          method: "POST",
+          body: JSON.stringify({ phone })
+        });
+        out.textContent = `कोड: ${res.code}`;
+      } catch (err) {
+        out.textContent = err.message;
+      }
+    }
+
+    async function restartBot(id, clearSession) {
+      renderedQrById.delete(id);
+      await api(`/api/bots/${id}/restart`, {
+        method: "POST",
+        body: JSON.stringify({ clearSession })
+      });
+      loadBots();
+    }
+
+    async function stopBot(id) {
+      await api(`/api/bots/${id}/stop`, { method: "POST" });
+      loadBots();
+    }
+
+    async function deleteBot(id) {
+      await api(`/api/bots/${id}`, { method: "DELETE" });
+      loadBots();
+    }
+
+    async function testBot(id) {
+      const card = document.querySelector(`[data-bot-id="${id}"]`);
+      const input = card.querySelector('[data-role="testMsg"]').value.trim();
+      const out = card.querySelector('[data-role="testOut"]');
+      if (!input) return;
+      out.style.display = "block";
+      out.textContent = "सोच रहा हूँ...";
+      try {
+        const res = await api(`/api/bots/${id}/test`, {
+          method: "POST",
+          body: JSON.stringify({ message: input })
+        });
+        out.textContent = `${res.reply}\n[Engine: ${res.engine}]`;
+      } catch (err) {
+        out.textContent = err.message;
+      }
+    }
+
+    loadBots();
+  </script>
+</body>
+</html>

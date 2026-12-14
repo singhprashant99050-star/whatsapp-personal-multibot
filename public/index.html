@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prashant — Personal WhatsApp Assistant</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --brand: #2563eb;
+      --brand-dark: #1d4ed8;
+      --green: #16a34a;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #fff;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; color: #cbd5e1; font-size: 13px; }
+    .status-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #334155;
+      color: #fff;
+    }
+    .status-pill.ready { background: var(--green); }
+    .status-pill.qr { background: #ea580c; }
+    .status-pill.error { background: var(--red); }
+
+    .container {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      display: grid;
+      gap: 20px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .stat-card, .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .stat-val { font-size: 24px; font-weight: 800; color: var(--brand); }
+    .stat-label { font-size: 13px; color: var(--muted); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+    }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 14px;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: #0f172a; }
+    button.outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 210px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      background: #f8fafc;
+    }
+    .qr-box img { max-width: 240px; border-radius: 8px; }
+    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .msg.ok { color: var(--green); }
+    .msg.err { color: var(--red); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #e2e8f0;
+    }
+    .chat-box {
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 110px;
+      margin-top: 10px;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>💬 Prashant — Personal WhatsApp Assistant</h1>
+      <p>दोस्त व पर्सनल चैट ऑटो-रिप्लाई (Hinglish, हिंदी और English) • रेस्टोरेंट बॉट अलग Render पर लाइव है</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <a href="/bots" style="background:#2563eb; color:#fff; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; text-decoration:none;">➕ दूसरों के लिए बॉट बनाएं</a>
+      <span id="headerBotStatusPill" class="status-pill" style="background:#16a34a;">🤖 Bot: ON</span>
+      <button type="button" id="botOnBtn" style="padding:6px 14px; font-size:13px; background:#16a34a;">✅ ON</button>
+      <button type="button" id="botOffBtn" style="padding:6px 14px; font-size:13px; background:#dc2626;">⛔ OFF</button>
+      <span id="waStatusPill" class="status-pill">Connecting...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats-grid" aria-label="Personal Summary">
+      <div class="stat-card"><div class="stat-val" id="statCustomers">0</div><div class="stat-label">कुल चैट कॉन्टैक्ट्स</div></div>
+      <div class="stat-card"><div class="stat-val" id="statBotState">ON</div><div class="stat-label">पर्सनल ऑटो-रिप्लाई</div></div>
+      <div class="stat-card"><div class="stat-val" id="statAiEngine">Gemini</div><div class="stat-label">AI मॉडल स्टेटस</div></div>
+    </section>
+
+    <section class="two-col">
+      <!-- WhatsApp Login & Logout -->
+      <div class="card">
+        <h2>1. आपका पर्सनल WhatsApp कनेक्शन</h2>
+        <div class="qr-box" id="qrBox">
+          <p>WhatsApp स्टेटस लोड हो रहा है...</p>
+        </div>
+        <div id="pairingBox" style="margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;">
+          <strong style="font-size:13px;">QR स्कैन न हो तो 8-अंकों के कोड से जोड़ें:</strong>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <input id="pairingPhoneInput" type="tel" placeholder="आपका नंबर (जैसे 8210493950)" style="flex:1;" />
+            <button type="button" id="getPairingCodeBtn" class="secondary">कोड पाएं</button>
+          </div>
+          <div id="pairingCodeResult" style="margin-top:8px; font-size:14px; font-weight:700; color:#1d4ed8;"></div>
+          <div class="row-actions" style="margin-top:10px;">
+            <button type="button" id="openVisibleChromeBtn" class="outline">Chrome विंडो में QR खोलें</button>
+            <button type="button" id="resetWaSessionBtn" class="outline" style="color:#dc2626; border-color:#fecaca;">🚪 Logout / रीसेट</button>
+          </div>
+        </div>
+        <div class="row-actions" id="connectedActionsRow" style="margin-top:12px; display:none;">
+          <button type="button" id="logoutConnectedBtn" style="background:#dc2626;">🚪 WhatsApp Logout करें</button>
+        </div>
+      </div>
+
+      <!-- Personal AI Chatbot Tester -->
+      <div class="card">
+        <h2>2. पर्सनल रिप्लाई टेस्ट करें</h2>
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          जो Hinglish में लिखेगा उसे Hinglish में, जो हिंदी में लिखेगा उसे हिंदी में और जो English में लिखेगा उसे English में जवाब मिलेगा।
+        </p>
+        <label for="chatTestName">दोस्त का नाम</label>
+        <input id="chatTestName" type="text" value="Rahul" />
+        <label for="chatTestInput">सैंपल मैसेज</label>
+        <input id="chatTestInput" type="text" placeholder="जैसे: Hello Prashant, kaise ho?" />
+        <div class="row-actions">
+          <button type="button" id="chatTestBtn">रिप्लाई टेस्ट करें</button>
+        </div>
+        <div class="chat-box" id="chatTestOutput">जवाब यहाँ दिखेगा...</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. पर्सनल बॉट सेटिंग्स (ON/OFF व AI Key)</h2>
+      <form id="settingsForm">
+        <div class="two-col">
+          <div>
+            <label for="setAutoReply">ऑटो-रिप्लाई स्थिति</label>
+            <select id="setAutoReply">
+              <option value="true">✅ ON — दोस्तों के मैसेज पर अपने आप रिप्लाई जाएगा</option>
+              <option value="false">⛔ OFF — ऑटो-रिप्लाई पूरी तरह बंद रहेगा</option>
+            </select>
+            <label for="setOwnerName">आपका नाम (AI इसी नाम से पहचानेगा)</label>
+            <input id="setOwnerName" type="text" placeholder="Prashant" />
+          </div>
+          <div>
+            <label for="setAiProvider">फ्री AI प्रोवाइडर</label>
+            <select id="setAiProvider">
+              <option value="gemini">Google Gemini (Free Tier)</option>
+              <option value="groq">Groq Llama 3 (Free Tier)</option>
+            </select>
+            <label for="setGeminiKey">Gemini API Key</label>
+            <input id="setGeminiKey" type="password" placeholder="AQ... या AIza..." />
+            <label for="setGroqKey">Groq API Key (वैकल्पिक)</label>
+            <input id="setGroqKey" type="password" placeholder="gsk_..." />
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="submit">सेटिंग्स सेव करें</button>
+        </div>
+        <div class="msg" id="settingsMsg"></div>
+      </form>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h2>चैट कॉन्टैक्ट्स</h2>
+          <button type="button" class="outline" id="refreshBtn">रिफ्रेश</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>नाम</th><th>नंबर / ID</th><th>आख़िरी मैसेज</th></tr>
+            </thead>
+            <tbody id="customersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>रीसेंट लॉग्स</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>समय</th><th>प्रकार</th><th>विवरण</th></tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "—";
+      return new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" });
+    }
+
+    let lastRenderedQr = null;
+    let lastRenderedStatus = null;
+    let pollTimer = null;
+
+    function schedulePoll(ms) {
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(loadDashboard, ms);
+    }
+
+    async function loadDashboard() {
+      let nextPollMs = 5000;
+      try {
+        const [statusRes, custRes, logsRes] = await Promise.all([
+          api("/api/status"),
+          api("/api/customers"),
+          api("/api/logs")
+        ]);
+
+        const wa = statusRes.whatsapp;
+        if (wa.status !== "ready") nextPollMs = 1500;
+
+        const pill = document.getElementById("waStatusPill");
+        pill.className = `status-pill ${wa.status === "ready" ? "ready" : wa.status === "qr" || wa.status === "authenticated" ? "qr" : wa.status === "error" ? "error" : ""}`;
+        pill.textContent =
+          wa.status === "ready"
+            ? `Connected (${wa.connectedPhone})`
+            : wa.status === "authenticated"
+            ? "Authenticated — Loading..."
+            : wa.status === "qr"
+            ? "Scan QR Code"
+            : wa.status;
+
+        const botEnabled = statusRes.autoReplyEnabled !== false;
+        const botPill = document.getElementById("headerBotStatusPill");
+        botPill.style.background = botEnabled ? "#16a34a" : "#dc2626";
+        botPill.textContent = botEnabled ? "🤖 Bot: ON" : "⛔ Bot: OFF";
+        document.getElementById("botOnBtn").style.opacity = botEnabled ? "1" : "0.55";
+        document.getElementById("botOffBtn").style.opacity = botEnabled ? "0.55" : "1";
+
+        document.getElementById("statCustomers").textContent = statusRes.stats.totalCustomers;
+        document.getElementById("statBotState").textContent = botEnabled ? "ON" : "OFF";
+        document.getElementById("statAiEngine").textContent = statusRes.aiConfigured
+          ? `${statusRes.aiProvider.toUpperCase()} Ready`
+          : "Fallback Mode";
+
+        const qrBox = document.getElementById("qrBox");
+        if (wa.status === "ready") {
+          if (lastRenderedStatus !== "ready") {
+            qrBox.innerHTML = `<div style="color:#16a34a; font-weight:700;">✅ आपका पर्सनल WhatsApp कनेक्ट है (${wa.connectedPhone})</div><p style="font-size:13px; color:#64748b;">केवल पर्सनल चैट ऑटो-रिप्लाई मोड सक्रिय है</p>`;
+          }
+          document.getElementById("pairingBox").style.display = "none";
+          document.getElementById("connectedActionsRow").style.display = "flex";
+          lastRenderedQr = null;
+        } else {
+          document.getElementById("pairingBox").style.display = "block";
+          document.getElementById("connectedActionsRow").style.display = "none";
+          if (wa.status === "authenticated") {
+            if (lastRenderedStatus !== "authenticated") {
+              qrBox.innerHTML = `<div style="color:#ea580c; font-weight:700;">⏳ QR स्कैन हो गया! चैट्स लोड हो रही हैं...</div>`;
+            }
+          } else if (wa.qrDataUrl) {
+            if (lastRenderedQr !== wa.qrDataUrl) {
+              qrBox.innerHTML = `<img src="${wa.qrDataUrl}" alt="WhatsApp Login QR" style="background:#fff; padding:8px;" /><p style="font-size:13px; margin:8px 0 0;">WhatsApp → Linked Devices → Link a Device से स्कैन करें</p>`;
+              lastRenderedQr = wa.qrDataUrl;
+            }
+          } else if (lastRenderedStatus !== wa.status) {
+            qrBox.innerHTML = `<p style="font-size:13px; color:#64748b;">स्टेटस: ${wa.status}${wa.lastError ? " — " + wa.lastError : ""}</p>`;
+            lastRenderedQr = null;
+          }
+        }
+        lastRenderedStatus = wa.status;
+
+        if (wa.pairingCode) {
+          document.getElementById("pairingCodeResult").textContent =
+            `आपका कोड: ${wa.pairingCode} (Linked Devices → Link with phone number instead में डालें)`;
+        }
+
+        const tbody = document.getElementById("customersTableBody");
+        tbody.innerHTML = custRes.customers.length
+          ? custRes.customers
+              .map(
+                (c) => `<tr><td>${c.name}</td><td>${c.phone}</td><td>${fmtDate(c.lastMessageAt)}</td></tr>`
+              )
+              .join("")
+          : '<tr><td colspan="3" style="color:#64748b;">अभी कोई चैट नहीं आई है।</td></tr>';
+
+        const logsBody = document.getElementById("logsTableBody");
+        logsBody.innerHTML = logsRes.logs
+          .slice(0, 20)
+          .map(
+            (l) => `<tr><td>${fmtDate(l.at)}</td><td><span class="badge">${l.type}</span></td><td>${l.summary}</td></tr>`
+          )
+          .join("");
+      } catch (err) {
+        console.error(err);
+      } finally {
+        schedulePoll(nextPollMs);
+      }
+    }
+
+    async function setBotAutoReply(enabled) {
+      await api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({ autoReplyEnabled: enabled })
+      });
+      document.getElementById("setAutoReply").value = String(enabled);
+      loadDashboard();
+    }
+
+    document.getElementById("botOnBtn").addEventListener("click", () => setBotAutoReply(true));
+    document.getElementById("botOffBtn").addEventListener("click", () => setBotAutoReply(false));
+
+    document.getElementById("getPairingCodeBtn").addEventListener("click", async () => {
+      const out = document.getElementById("pairingCodeResult");
+      const phone = document.getElementById("pairingPhoneInput").value;
+      out.textContent = "कोड बन रहा है...";
+      try {
+        const res = await api("/api/whatsapp/pairing-code", {
+          method: "POST",
+          body: JSON.stringify({ phone })
+        });
+        out.textContent = `आपका कोड: ${res.code}`;
+      } catch (err) {
+        out.textContent = `❌ ${err.message}`;
+      }
+    });
+
+    document.getElementById("openVisibleChromeBtn").addEventListener("click", async () => {
+      lastRenderedQr = null;
+      lastRenderedStatus = null;
+      await api("/api/whatsapp/restart", {
+        method: "POST",
+        body: JSON.stringify({ headless: false, clearSession: false })
+      });
+      loadDashboard();
+    });
+
+    async function resetAndLogout() {
+      lastRenderedQr = null;
+      lastRenderedStatus = null;
+      await api("/api/whatsapp/restart", {
+        method: "POST",
+        body: JSON.stringify({ headless: true, clearSession: true })
+      });
+      loadDashboard();
+    }
+
+    document.getElementById("resetWaSessionBtn").addEventListener("click", resetAndLogout);
+    document.getElementById("logoutConnectedBtn").addEventListener("click", resetAndLogout);
+
+    async function loadSettings() {
+      const { settings } = await api("/api/settings");
+      document.getElementById("setAutoReply").value = String(settings.autoReplyEnabled !== false);
+      document.getElementById("setOwnerName").value = settings.ownerName || "Prashant";
+      document.getElementById("setAiProvider").value = settings.aiProvider || "gemini";
+      document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
+      document.getElementById("setGroqKey").value = settings.groqApiKey || "";
+    }
+
+    document.getElementById("chatTestBtn").addEventListener("click", async () => {
+      const out = document.getElementById("chatTestOutput");
+      const text = document.getElementById("chatTestInput").value.trim();
+      const name = document.getElementById("chatTestName").value.trim() || "Rahul";
+      if (!text) return;
+      out.textContent = "सोच रहा हूँ...";
+      try {
+        const res = await api("/api/chat/test", {
+          method: "POST",
+          body: JSON.stringify({ message: text, name })
+        });
+        out.textContent = `${res.reply}\n\n[Engine: ${res.engine}]`;
+      } catch (err) {
+        out.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("settingsMsg");
+      try {
+        await api("/api/settings", {
+          method: "POST",
+          body: JSON.stringify({
+            botMode: "personal",
+            autoReplyEnabled: document.getElementById("setAutoReply").value === "true",
+            ownerName: document.getElementById("setOwnerName").value.trim() || "Prashant",
+            aiProvider: document.getElementById("setAiProvider").value,
+            geminiApiKey: document.getElementById("setGeminiKey").value,
+            groqApiKey: document.getElementById("setGroqKey").value
+          })
+        });
+        msg.className = "msg ok";
+        msg.textContent = "पर्सनल सेटिंग्स सेव हो गईं!";
+        loadDashboard();
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err.message;
+      }
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+
+    loadSettings();
+    loadDashboard();
+  </script>
+</body>
+</html>
