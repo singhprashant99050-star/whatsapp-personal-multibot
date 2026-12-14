@@ -1,9 +1,8 @@
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
-const { Client, LocalAuth } = require("whatsapp-web.js");
+const pino = require("pino");
 const QRCode = require("qrcode");
-const { DATA_DIR, detectBrowserExecutable } = require("./config");
+const { DATA_DIR } = require("./config");
 const { normalizePhone, addLog } = require("./store");
 const { generateHumanReply } = require("./aiResponder");
 
@@ -11,16 +10,12 @@ const BOTS_FILE = path.join(DATA_DIR, "bots.json");
 const BOT_CONVERSATIONS_FILE = path.join(DATA_DIR, "bot-conversations.json");
 const AUTH_DATA_PATH = path.join(__dirname, "..", ".wwebjs_auth");
 
-class SafeBotLocalAuth extends LocalAuth {
-  async logout() {
-    try {
-      await super.logout();
-    } catch (err) {
-      const msg = String(err?.message || err);
-      if (msg.includes("EBUSY") || msg.includes("EPERM")) return;
-      throw err;
-    }
+let baileysPromise = null;
+function loadBaileys() {
+  if (!baileysPromise) {
+    baileysPromise = import("@whiskeysockets/baileys");
   }
+  return baileysPromise;
 }
 
 function readJson(filePath, fallback) {
@@ -46,14 +41,42 @@ function wait(ms) {
 }
 
 function makeBotId(ownerName) {
-  const slug = String(ownerName || "user")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 18) || "user";
+  const slug =
+    String(ownerName || "user")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 18) || "user";
   return `${slug}-${Date.now().toString(36)}`;
 }
 
+function extractMessageText(message) {
+  if (!message || typeof message !== "object") return "";
+  return String(
+    message.conversation ||
+      message.extendedTextMessage?.text ||
+      message.imageMessage?.caption ||
+      message.videoMessage?.caption ||
+      message.ephemeralMessage?.message?.conversation ||
+      message.ephemeralMessage?.message?.extendedTextMessage?.text ||
+      ""
+  ).trim();
+}
+
+function removeDirSafe(dirPath) {
+  if (!fs.existsSync(dirPath)) return;
+  try {
+    fs.rmSync(dirPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (err) {
+    const msg = String(err?.message || err);
+    if (!msg.includes("EBUSY") && !msg.includes("EPERM")) throw err;
+  }
+}
+
+/**
+ * Manages isolated multi-user WhatsApp bots using lightweight Baileys WebSockets
+ * (zero Chromium overhead, safe for low-RAM cloud tiers).
+ */
 class MultiBotManager {
   constructor() {
     this.runtimes = new Map();
@@ -89,14 +112,16 @@ class MultiBotManager {
     if (!this.runtimes.has(id)) {
       this.runtimes.set(id, {
         client: null,
+        connecting: false,
+        stopping: false,
+        reconnectTimer: null,
+        retryCount: 0,
         status: "stopped",
         qrDataUrl: null,
         qrUpdatedAt: null,
         pairingCode: null,
         connectedPhone: null,
         lastError: null,
-        headless: true,
-        restarting: false,
         repliedMessageIds: new Set()
       });
     }
@@ -150,238 +175,267 @@ class MultiBotManager {
     return bots[idx];
   }
 
-  startBot(id, { headless = true } = {}) {
+  startBot(id) {
     const bot = this.getBotConfig(id);
     if (!bot) throw new Error("Bot not found");
 
     const rt = this.getRuntime(id);
-    if (rt.client) return rt;
+    if (rt.client || rt.connecting) return rt;
 
-    rt.headless = Boolean(headless);
+    if (rt.reconnectTimer) {
+      clearTimeout(rt.reconnectTimer);
+      rt.reconnectTimer = null;
+    }
+
+    rt.connecting = true;
+    rt.stopping = false;
     rt.status = "initializing";
     rt.lastError = null;
     rt.qrDataUrl = null;
     rt.pairingCode = null;
 
-    const client = new Client({
-      authStrategy: new SafeBotLocalAuth({
-        clientId: bot.id,
-        dataPath: AUTH_DATA_PATH
-      }),
-      userAgent:
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      puppeteer: {
-        headless: rt.headless,
-        executablePath: detectBrowserExecutable(),
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-gpu"
-        ]
-      }
-    });
-
-    rt.client = client;
-
-    client.on("qr", async (qr) => {
-      if (rt.client !== client) return;
-      rt.status = "qr";
-      rt.qrUpdatedAt = new Date().toISOString();
-      try {
-        rt.qrDataUrl = await QRCode.toDataURL(qr, {
-          width: 300,
-          margin: 4,
-          errorCorrectionLevel: "M",
-          color: { dark: "#000000", light: "#ffffff" }
-        });
-      } catch {
-        rt.qrDataUrl = null;
-      }
-    });
-
-    client.on("code", (code) => {
-      if (rt.client !== client) return;
-      rt.pairingCode = code && code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
-    });
-
-    client.on("authenticated", () => {
-      if (rt.client !== client) return;
-      rt.status = "authenticated";
-      rt.qrDataUrl = null;
-      rt.pairingCode = null;
-      rt.lastError = null;
-    });
-
-    client.on("ready", () => {
-      if (rt.client !== client) return;
-      rt.status = "ready";
-      rt.qrDataUrl = null;
-      rt.pairingCode = null;
-      rt.lastError = null;
-      rt.connectedPhone = client.info?.wid?.user || "Connected";
-      addLog("multibot", `Bot "${bot.ownerName}" connected (${rt.connectedPhone})`);
-    });
-
-    client.on("auth_failure", (msg) => {
-      if (rt.client !== client) return;
-      rt.status = "error";
-      rt.lastError = String(msg || "Auth failure");
-    });
-
-    client.on("disconnected", (reason) => {
-      if (rt.client !== client) return;
-      rt.status = "disconnected";
-      rt.connectedPhone = null;
-      rt.lastError = String(reason || "Disconnected");
-    });
-
-    client.on("message", async (msg) => {
-      if (rt.client !== client) return;
-      try {
-        if (!msg.from || msg.from === "status@broadcast" || msg.from.endsWith("@g.us")) return;
-        if (msg.fromMe) return;
-
-        const latestBot = this.getBotConfig(id);
-        if (!latestBot || !latestBot.autoReplyEnabled) return;
-
-        const body = String(msg.body || "").trim();
-        if (!body) return;
-
-        const msgId = msg.id?._serialized;
-        if (msgId && rt.repliedMessageIds.has(msgId)) return;
-        if (msgId) rt.repliedMessageIds.add(msgId);
-
-        const contact = await msg.getContact().catch(() => null);
-        const phone = normalizePhone(contact?.number || msg.from.replace(/@.*/, ""));
-        const senderName = contact?.pushname || contact?.name || "Friend";
-
-        const history = this.getBotHistory(id, phone, 8);
-        this.appendBotHistory(id, phone, "user", body);
-
-        const chat = await msg.getChat().catch(() => null);
-        if (chat) await chat.sendStateTyping().catch(() => {});
-
-        const { reply, engine } = await generateHumanReply({
-          phone,
-          customerName: senderName,
-          userMessage: body,
-          customBot: latestBot,
-          historyOverride: history
-        });
-
-        await wait(800 + Math.floor(Math.random() * 900));
-        await client.sendMessage(msg.from, reply);
-        this.appendBotHistory(id, phone, "assistant", reply);
-        addLog("multibot", `[${latestBot.ownerName}] Replied to ${senderName} via ${engine}`);
-      } catch (err) {
-        console.error(`[Bot ${id} message error]`, err.message);
-      }
-    });
-
-    client.initialize().catch((err) => {
-      if (rt.client !== client) return;
+    this._initSocket(id, rt).catch((err) => {
+      rt.connecting = false;
+      if (rt.stopping) return;
       rt.status = "error";
       rt.lastError = String(err?.message || err);
       rt.client = null;
+      addLog("error", `Bot ${id} init failed`, { error: rt.lastError });
     });
 
     return rt;
   }
 
+  async _initSocket(id, rt) {
+    const {
+      default: makeWASocket,
+      useMultiFileAuthState,
+      DisconnectReason,
+      fetchLatestBaileysVersion,
+      Browsers
+    } = await loadBaileys();
+
+    const authDir = path.join(AUTH_DATA_PATH, `baileys-${id}`);
+    fs.mkdirSync(authDir, { recursive: true });
+
+    const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    const { version } = await fetchLatestBaileysVersion().catch(() => ({
+      version: [2, 3000, 1027934701]
+    }));
+
+    if (rt.stopping) {
+      rt.connecting = false;
+      return;
+    }
+
+    const sock = makeWASocket({
+      version,
+      auth: state,
+      logger: pino({ level: "silent" }),
+      printQRInTerminal: false,
+      browser: Browsers.macOS("Chrome"),
+      markOnlineOnConnect: false,
+      syncFullHistory: false
+    });
+
+    if (rt.stopping) {
+      rt.connecting = false;
+      try {
+        sock.end(undefined);
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    rt.client = sock;
+    rt.connecting = false;
+
+    sock.ev.on("creds.update", saveCreds);
+
+    sock.ev.on("connection.update", async (update) => {
+      if (rt.client !== sock || rt.stopping) return;
+
+      if (update.qr) {
+        rt.status = "qr";
+        rt.qrUpdatedAt = new Date().toISOString();
+        rt.lastError = null;
+        rt.retryCount = 0;
+        try {
+          rt.qrDataUrl = await QRCode.toDataURL(update.qr, {
+            width: 300,
+            margin: 4,
+            errorCorrectionLevel: "M",
+            color: { dark: "#000000", light: "#ffffff" }
+          });
+        } catch {
+          rt.qrDataUrl = null;
+        }
+      }
+
+      if (update.connection === "open") {
+        rt.status = "ready";
+        rt.qrDataUrl = null;
+        rt.pairingCode = null;
+        rt.lastError = null;
+        rt.retryCount = 0;
+        rt.connectedPhone = String(sock.user?.id || "").split(":")[0].split("@")[0] || "Connected";
+        const cfg = this.getBotConfig(id);
+        addLog("multibot", `Bot "${cfg?.ownerName || id}" connected (${rt.connectedPhone})`);
+      }
+
+      if (update.connection === "close") {
+        const statusCode = update.lastDisconnect?.error?.output?.statusCode;
+        const errMsg = update.lastDisconnect?.error?.message || "Connection closed";
+        rt.client = null;
+
+        if (statusCode === DisconnectReason.loggedOut) {
+          rt.status = "stopped";
+          rt.connectedPhone = null;
+          rt.qrDataUrl = null;
+          rt.pairingCode = null;
+          rt.lastError = "WhatsApp logged out — Logout / नया QR दबाएं";
+          removeDirSafe(authDir);
+          return;
+        }
+
+        if ((rt.retryCount || 0) < 8) {
+          rt.retryCount = (rt.retryCount || 0) + 1;
+          rt.status = "initializing";
+          rt.reconnectTimer = setTimeout(() => {
+            rt.reconnectTimer = null;
+            if (!rt.stopping && this.getBotConfig(id)) {
+              this.startBot(id);
+            }
+          }, 1500);
+        } else {
+          rt.status = "error";
+          rt.lastError = errMsg;
+        }
+      }
+    });
+
+    sock.ev.on("messages.upsert", async (upsert) => {
+      if (rt.client !== sock || rt.stopping || upsert?.type !== "notify") return;
+
+      for (const msg of upsert.messages || []) {
+        try {
+          const remoteJid = msg.key?.remoteJid;
+          if (
+            !msg.message ||
+            msg.key?.fromMe ||
+            !remoteJid ||
+            remoteJid === "status@broadcast" ||
+            remoteJid.endsWith("@g.us") ||
+            remoteJid.endsWith("@broadcast")
+          ) {
+            continue;
+          }
+
+          const latestBot = this.getBotConfig(id);
+          if (!latestBot || !latestBot.autoReplyEnabled) continue;
+
+          const body = extractMessageText(msg.message);
+          if (!body) continue;
+
+          const msgId = msg.key?.id;
+          if (msgId && rt.repliedMessageIds.has(msgId)) continue;
+          if (msgId) {
+            rt.repliedMessageIds.add(msgId);
+            if (rt.repliedMessageIds.size > 500) {
+              const first = rt.repliedMessageIds.values().next().value;
+              rt.repliedMessageIds.delete(first);
+            }
+          }
+
+          const rawPhone = String(msg.key?.remoteJidAlt || remoteJid).replace(/@.*/, "");
+          const phone = normalizePhone(rawPhone) || rawPhone;
+          const senderName = msg.pushName || "Friend";
+
+          const history = this.getBotHistory(id, phone, 8);
+          this.appendBotHistory(id, phone, "user", body);
+
+          await sock.sendPresenceUpdate("composing", remoteJid).catch(() => {});
+
+          const { reply, engine } = await generateHumanReply({
+            phone,
+            customerName: senderName,
+            userMessage: body,
+            customBot: latestBot,
+            historyOverride: history
+          });
+
+          await wait(700 + Math.floor(Math.random() * 800));
+          await sock.sendMessage(remoteJid, { text: reply });
+          await sock.sendPresenceUpdate("paused", remoteJid).catch(() => {});
+
+          this.appendBotHistory(id, phone, "assistant", reply);
+          addLog("multibot", `[${latestBot.ownerName}] Replied to ${senderName} via ${engine}`);
+        } catch (err) {
+          console.error(`[Bot ${id} message error]`, err.message);
+        }
+      }
+    });
+  }
+
   async stopBot(id, { clearSession = false } = {}) {
     const rt = this.getRuntime(id);
-    if (rt.restarting) return;
-    rt.restarting = true;
+    rt.stopping = true;
+    rt.connecting = false;
 
-    try {
-      const oldClient = rt.client;
-      rt.client = null;
-      if (oldClient) {
-        const browserPid = oldClient.pupBrowser?.process?.()?.pid;
-        try {
-          await Promise.race([oldClient.destroy(), wait(3000)]);
-        } catch {
-          // ignore
+    if (rt.reconnectTimer) {
+      clearTimeout(rt.reconnectTimer);
+      rt.reconnectTimer = null;
+    }
+
+    const oldSock = rt.client;
+    rt.client = null;
+    if (oldSock) {
+      try {
+        if (clearSession) {
+          await Promise.race([oldSock.logout(), wait(2500)]).catch(() => {});
         }
-        if (browserPid) {
-          try {
-            if (process.platform === "win32") {
-              execFileSync("taskkill", ["/PID", String(browserPid), "/T", "/F"], {
-                stdio: "ignore"
-              });
-            } else {
-              process.kill(browserPid, "SIGKILL");
-            }
-          } catch {
-            // ignore
-          }
-        }
+      } catch {
+        // ignore
       }
-
-      if (process.platform === "win32") {
-        try {
-          execFileSync(
-            "powershell.exe",
-            [
-              "-NoProfile",
-              "-Command",
-              `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*session-${id}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`
-            ],
-            { stdio: "ignore", timeout: 6000 }
-          );
-        } catch {
-          // ignore
-        }
+      try {
+        oldSock.end(undefined);
+      } catch {
+        // ignore
       }
+    }
 
-      rt.status = "stopped";
-      rt.qrDataUrl = null;
-      rt.pairingCode = null;
-      rt.connectedPhone = null;
-      rt.lastError = null;
+    rt.status = "stopped";
+    rt.qrDataUrl = null;
+    rt.pairingCode = null;
+    rt.connectedPhone = null;
+    rt.lastError = null;
+    rt.retryCount = 0;
 
-      await wait(1000);
-
-      if (clearSession) {
-        const sessionDir = path.join(AUTH_DATA_PATH, `session-${id}`);
-        if (fs.existsSync(sessionDir)) {
-          try {
-            fs.rmSync(sessionDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 });
-          } catch (err) {
-            const msg = String(err?.message || err);
-            if (msg.includes("EBUSY") || msg.includes("EPERM")) {
-              setTimeout(() => {
-                try {
-                  fs.rmSync(sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
-                } catch {
-                  // ignore best-effort cleanup
-                }
-              }, 2500);
-            } else {
-              throw err;
-            }
-          }
-        }
-      }
-    } finally {
-      rt.restarting = false;
+    if (clearSession) {
+      removeDirSafe(path.join(AUTH_DATA_PATH, `baileys-${id}`));
+      removeDirSafe(path.join(AUTH_DATA_PATH, `session-${id}`));
     }
   }
 
-  async restartBot(id, { headless = true, clearSession = false } = {}) {
+  async restartBot(id, { clearSession = false } = {}) {
     await this.stopBot(id, { clearSession });
-    return this.startBot(id, { headless });
+    return this.startBot(id);
   }
 
   async requestPairingCode(id, rawPhone) {
     const phone = normalizePhone(rawPhone);
     if (!phone || phone.length < 10) throw new Error("सही 10 अंकों का नंबर डालें।");
+
     const rt = this.getRuntime(id);
-    if (!rt.client || !rt.client.pupPage) {
-      throw new Error("बॉट अभी लोड हो रहा है—10 सेकंड बाद फिर प्रयास करें।");
+    if (!rt.client) {
+      throw new Error("बॉट अभी कनेक्ट हो रहा है—3 सेकंड बाद फिर प्रयास करें।");
     }
-    const code = await rt.client.requestPairingCode(phone, true);
+    if (rt.client.authState?.creds?.registered) {
+      throw new Error("यह बॉट पहले से WhatsApp से जुड़ा है।");
+    }
+
+    const code = await rt.client.requestPairingCode(phone);
     const formatted = code && code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
     rt.pairingCode = formatted;
     return formatted;
@@ -397,8 +451,8 @@ class MultiBotManager {
 
   startPreviouslyAuthenticatedBots() {
     for (const bot of this.loadBots()) {
-      const sessionDir = path.join(AUTH_DATA_PATH, `session-${bot.id}`);
-      if (fs.existsSync(sessionDir)) {
+      const credsFile = path.join(AUTH_DATA_PATH, `baileys-${bot.id}`, "creds.json");
+      if (fs.existsSync(credsFile)) {
         this.startBot(bot.id);
       }
     }
