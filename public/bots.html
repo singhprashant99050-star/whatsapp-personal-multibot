@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -201,39 +201,51 @@
     <div class="brand-group">
       <div>
         <h1 class="brand-title">Multi-User WhatsApp Bot Studio</h1>
-        <p class="brand-sub">अपना नाम व काम की जानकारी दें, QR स्कैन करें और अलग WhatsApp बॉट चलाएं</p>
+        <p class="brand-sub">Enter your details, optional links/menu file, scan QR &amp; launch your own WhatsApp bot</p>
       </div>
       <nav class="nav-tabs" aria-label="Workspace navigation">
         <a href="/" class="nav-tab">Personal Desk</a>
         <a href="/bots" class="nav-tab active">Multi-User Bots</a>
       </nav>
     </div>
-    <div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span id="cloudPill" class="pill">Checking storage...</span>
       <button type="button" id="lockSiteBtn" class="outline">🔒 Lock</button>
     </div>
   </header>
 
   <main class="container">
     <section class="card" style="border-top: 3px solid var(--yellow);">
-      <h2>नया यूज़र WhatsApp बॉट बनाएं</h2>
+      <h2>Create New User WhatsApp Bot</h2>
       <form id="createBotForm">
         <div class="two-col">
           <div>
-            <label for="botOwnerName">आपका नाम *</label>
-            <input id="botOwnerName" type="text" placeholder="जैसे: Amit Verma" required />
-            <label for="botBusinessType">काम / बिज़नेस टाइप *</label>
-            <input id="botBusinessType" type="text" placeholder="जैसे: Mobile Shop, Salon, Clinic, Personal" required />
-            <label for="botLanguage">भाषा पसंद</label>
+            <label for="botOwnerName">Your Name *</label>
+            <input id="botOwnerName" type="text" placeholder="e.g. Amit Verma" required />
+            <label for="botBusinessType">Business / Bot Type *</label>
+            <input id="botBusinessType" type="text" placeholder="e.g. Restaurant, Mobile Shop, Salon, Personal" required />
+            <label for="botLanguage">Language Preference</label>
             <select id="botLanguage">
-              <option value="auto">Auto (Hinglish + हिंदी + English)</option>
-              <option value="english">English Default (हिंदी पूछने पर हिंदी)</option>
+              <option value="auto">Auto (English + Hinglish + Hindi)</option>
+              <option value="english">English Default (matches Hindi if asked)</option>
             </select>
+            <label for="botGoogleLink">Google Link (Optional — Maps / Website)</label>
+            <input id="botGoogleLink" type="url" placeholder="https://maps.google.com/... (optional)" />
+            <label for="botReviewLink">Google Review Link (Optional)</label>
+            <input id="botReviewLink" type="url" placeholder="https://g.page/r/.../review (optional)" />
           </div>
           <div>
-            <label for="botPurpose">यह WhatsApp बॉट किस काम के लिए चाहिए? (डिटेल लिखें) *</label>
-            <textarea id="botPurpose" placeholder="उदाहरण: मेरी मोबाइल रिपेयर शॉप सुबह 10 से रात 9 खुलती है। स्क्रीन रिप्लेसमेंट 1200 से शुरू है। ग्राहकों को समय, कीमत और लोकेशन बताएं।" required></textarea>
+            <label for="botPurpose">Business / Bot Details *</label>
+            <textarea id="botPurpose" placeholder="Example: My shop/restaurant is open 10 AM to 10 PM in Ranchi. Share timings and address." required></textarea>
+            <label for="botCustomerBehavior">What you suggest to say customer through your business (Optional)</label>
+            <textarea id="botCustomerBehavior" style="min-height:82px;" placeholder="Explain exactly how the bot should talk to customers, what to say/send, booking or inquiry steps, greetings, offers, or special rules..."></textarea>
+            <label for="botMenuFile">Upload Menu / Catalog / Info File (Optional: .txt, .csv, .json, .md, .js)</label>
+            <input id="botMenuFile" type="file" accept=".txt,.csv,.json,.md,.js,.tsv" style="padding:7px;" />
+            <div id="botMenuFileStatus" style="font-size:11px; color:var(--muted); margin-top:4px;">File is optional — pick a menu/price-list file or paste text below.</div>
+            <label for="botMenuContent">Menu / File Details (Optional — auto-filled when file selected)</label>
+            <textarea id="botMenuContent" style="min-height:74px;" placeholder="Example: Paneer Tikka - 240, Dal Makhani - 220... (optional)"></textarea>
             <div class="row-actions">
-              <button type="submit" style="padding:10px 16px; font-size:13px;">बॉट व QR स्कैनर बनाएं</button>
+              <button type="submit" style="padding:10px 16px; font-size:13px;">Create Bot &amp; QR Scanner</button>
             </div>
             <div class="msg" id="createBotMsg"></div>
           </div>
@@ -242,7 +254,7 @@
     </section>
 
     <section>
-      <h2 style="border-bottom:none; padding-bottom:0; margin-bottom:12px;">सक्रिय यूज़र बॉट्स</h2>
+      <h2 style="border-bottom:none; padding-bottom:0; margin-bottom:12px;">Active User Bots</h2>
       <div class="bots-grid" id="botsContainer"></div>
     </section>
   </main>
@@ -272,11 +284,77 @@
 
     const renderedQrById = new Map();
     let pollTimer = null;
+    let selectedMenuFileName = "";
 
-    function renderBotsList(bots) {
+    function readMenuFileInput(fileInput, targetTextarea, statusEl, onName) {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      const allowed = new Set(["txt", "csv", "json", "md", "js", "tsv"]);
+      if (!allowed.has(ext)) {
+        if (statusEl) {
+          statusEl.style.color = "#fbbf24";
+          statusEl.textContent = `${file.name}: Directly supports .txt, .csv, .json, .md, .js files (for PDF/image, paste the text in the box below).`;
+        }
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || "").slice(0, 250000);
+        targetTextarea.value = text;
+        if (onName) onName(file.name);
+        if (statusEl) {
+          statusEl.style.color = "#4ade80";
+          statusEl.textContent = `File loaded: ${file.name} (${text.length} chars)`;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById("botMenuFile").addEventListener("change", (e) => {
+      readMenuFileInput(
+        e.target,
+        document.getElementById("botMenuContent"),
+        document.getElementById("botMenuFileStatus"),
+        (name) => {
+          selectedMenuFileName = name;
+        }
+      );
+    });
+
+    function buildBotMetaHtml(b) {
+      const chips = [];
+      if (b.menuContent) {
+        chips.push(`<span class="pill ready">📄 ${esc(b.menuFileName || "Menu / Data")} (${b.menuContent.length} chars)</span>`);
+      }
+      if (b.googleLink) {
+        chips.push(`<a href="${esc(b.googleLink)}" target="_blank" rel="noopener" class="pill" style="text-decoration:none; color:var(--yellow-hover);">🔗 Google Link</a>`);
+      }
+      if (b.reviewLink) {
+        chips.push(`<a href="${esc(b.reviewLink)}" target="_blank" rel="noopener" class="pill" style="text-decoration:none; color:#93c5fd;">⭐ Review Link</a>`);
+      }
+      return `
+        <div style="font-size:12px; color:#d4d4d8; background:var(--surface-2); border:1px solid var(--border); padding:8px 10px; border-radius:7px; margin:10px 0 0;">${esc(b.purpose || "—")}</div>
+        ${b.customerBehavior ? `<div style="font-size:12px; color:#fde68a; background:rgba(234,179,8,0.08); border:1px solid rgba(234,179,8,0.28); padding:7px 10px; border-radius:7px; margin-top:6px;"><strong>Customer Script:</strong> ${esc(b.customerBehavior)}</div>` : ""}
+        ${chips.length ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">${chips.join("")}</div>` : ""}
+      `;
+    }
+
+    function renderBotsList(bots, cloudPersistenceEnabled) {
+      const cloudPill = document.getElementById("cloudPill");
+      if (cloudPill) {
+        if (cloudPersistenceEnabled) {
+          cloudPill.className = "pill ready";
+          cloudPill.textContent = "☁️ Permanent Login Active";
+        } else {
+          cloudPill.className = "pill qr";
+          cloudPill.textContent = "⚠️ Temp Storage (Set Upstash)";
+        }
+      }
+
       const container = document.getElementById("botsContainer");
       if (!bots.length) {
-        container.innerHTML = '<div class="card" style="color:var(--muted); font-size:13px;">अभी कोई अलग यूज़र बॉट नहीं बना है—ऊपर फ़ॉर्म भरकर पहला बॉट बनाएं।</div>';
+        container.innerHTML = '<div class="card" style="color:var(--muted); font-size:13px;">No user bots created yet — fill out the form above to create your first bot.</div>';
         return;
       }
 
@@ -292,42 +370,77 @@
           <div class="card" data-bot-id="${esc(b.id)}">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
-                <h3 style="margin:0; font-size:16px;">${esc(b.ownerName)}</h3>
-                <div style="font-size:12px; color:var(--muted);">${esc(b.businessType)}</div>
+                <h3 style="margin:0; font-size:16px;" data-role="ownerTitle">${esc(b.ownerName)}</h3>
+                <div style="font-size:12px; color:var(--muted);" data-role="bizTitle">${esc(b.businessType)}</div>
               </div>
               <span class="pill" data-role="status">loading</span>
             </div>
-            <p style="font-size:12px; color:#d4d4d8; background:var(--surface-2); border:1px solid var(--border); padding:8px 10px; border-radius:7px; margin:10px 0 0;">${esc(b.purpose || "—")}</p>
-            <div class="qr-box" data-role="qrBox">QR लोड हो रहा है...</div>
+            <div data-role="metaWrap">${buildBotMetaHtml(b)}</div>
+            <div class="qr-box" data-role="qrBox">Loading QR...</div>
             <div data-role="pairingWrap" style="margin-top:10px;">
               <div style="display:flex; gap:6px;">
-                <input type="tel" data-role="pairPhone" placeholder="Pairing Code के लिए नंबर" style="flex:1; padding:7px 9px; font-size:12px;" />
-                <button type="button" class="outline" onclick="getPairCode('${esc(b.id)}')">कोड पाएं</button>
+                <input type="tel" data-role="pairPhone" placeholder="Phone number for Pairing Code" style="flex:1; padding:7px 9px; font-size:12px;" />
+                <button type="button" class="outline" onclick="getPairCode('${esc(b.id)}')">Get Code</button>
               </div>
               <div data-role="pairOut" style="font-size:12px; font-weight:700; color:var(--yellow-hover); margin-top:4px;"></div>
             </div>
             <div class="row-actions">
               <button type="button" data-role="onBtn" class="success" onclick="toggleBot('${esc(b.id)}', true)">ON</button>
               <button type="button" data-role="offBtn" class="danger" onclick="toggleBot('${esc(b.id)}', false)">OFF</button>
-              <button type="button" class="outline" onclick="restartBot('${esc(b.id)}', true)">Logout / नया QR</button>
+              <button type="button" class="outline" onclick="toggleEditPanel('${esc(b.id)}')">✏️ Edit Menu/Links</button>
+              <button type="button" class="outline" onclick="restartBot('${esc(b.id)}', true)">Logout / New QR</button>
               <button type="button" class="outline" onclick="stopBot('${esc(b.id)}')">Stop</button>
               <button type="button" class="outline" style="color:#fca5a5; border-color:rgba(220,38,38,0.45);" onclick="deleteBot('${esc(b.id)}')">Delete</button>
             </div>
+            <div data-role="editPanel" style="display:none; margin-top:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:12px;">
+              <label>Business / Bot Details</label>
+              <textarea data-role="editPurpose" style="min-height:60px;">${esc(b.purpose || "")}</textarea>
+              <label>What you suggest to say customer through your business (Optional)</label>
+              <textarea data-role="editCustomerBehavior" style="min-height:70px;">${esc(b.customerBehavior || "")}</textarea>
+              <label>Google Link (Optional)</label>
+              <input type="url" data-role="editGoogleLink" value="${esc(b.googleLink || "")}" placeholder="https://maps.google.com/..." />
+              <label>Google Review Link (Optional)</label>
+              <input type="url" data-role="editReviewLink" value="${esc(b.reviewLink || "")}" placeholder="https://g.page/r/.../review" />
+              <label>Upload / Replace Menu File (Optional)</label>
+              <input type="file" data-role="editMenuFile" accept=".txt,.csv,.json,.md,.js,.tsv" style="padding:6px;" />
+              <input type="hidden" data-role="editMenuFileName" value="${esc(b.menuFileName || "")}" />
+              <div data-role="editMenuStatus" style="font-size:11px; color:var(--muted); margin-top:4px;">${b.menuFileName ? "Current file: " + esc(b.menuFileName) : "File is optional"}</div>
+              <label>Menu / File Text (Optional)</label>
+              <textarea data-role="editMenuContent" style="min-height:70px;">${esc(b.menuContent || "")}</textarea>
+              <div class="row-actions">
+                <button type="button" onclick="saveBotDetails('${esc(b.id)}')">Save Changes</button>
+              </div>
+              <div class="msg" data-role="editMsg"></div>
+            </div>
             <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
               <div style="display:flex; gap:6px;">
-                <input type="text" data-role="testMsg" placeholder="इस बॉट से टेस्ट सवाल पूछें..." style="flex:1; padding:7px 9px; font-size:12px;" />
-                <button type="button" onclick="testBot('${esc(b.id)}')">टेस्ट</button>
+                <input type="text" data-role="testMsg" placeholder="Ask this bot a test question..." style="flex:1; padding:7px 9px; font-size:12px;" />
+                <button type="button" onclick="testBot('${esc(b.id)}')">Test</button>
               </div>
               <div class="test-out" data-role="testOut" style="display:none;"></div>
             </div>
           </div>`
           )
           .join("");
+
+        for (const b of bots) {
+          const card = container.querySelector(`[data-bot-id="${b.id}"]`);
+          const fileInput = card.querySelector('[data-role="editMenuFile"]');
+          const fileStatus = card.querySelector('[data-role="editMenuStatus"]');
+          const fileNameInput = card.querySelector('[data-role="editMenuFileName"]');
+          const menuBox = card.querySelector('[data-role="editMenuContent"]');
+          fileInput.addEventListener("change", () => {
+            readMenuFileInput(fileInput, menuBox, fileStatus, (name) => {
+              fileNameInput.value = name;
+            });
+          });
+        }
       }
 
       for (const b of bots) {
         const card = container.querySelector(`[data-bot-id="${b.id}"]`);
         if (!card) continue;
+        card.querySelector('[data-role="metaWrap"]').innerHTML = buildBotMetaHtml(b);
         const rt = b.runtime;
         const statusEl = card.querySelector('[data-role="status"]');
         statusEl.className = `pill ${rt.status === "ready" ? "ready" : rt.status === "qr" || rt.status === "authenticated" ? "qr" : rt.status === "error" ? "error" : ""}`;
@@ -339,33 +452,31 @@
             : rt.status;
 
         card.querySelector('[data-role="onBtn"]').style.opacity = b.autoReplyEnabled ? "1" : "0.5";
-        card.querySelector('[data-role="offBtn"]').style.opacity = b.autoReplyEnabled ? "0.5" : "1";
-
         const qrBox = card.querySelector('[data-role="qrBox"]');
         const pairingWrap = card.querySelector('[data-role="pairingWrap"]');
         if (rt.status === "ready") {
           pairingWrap.style.display = "none";
           if (renderedQrById.get(b.id) !== "ready") {
-            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp जुड़ा है (${esc(rt.connectedPhone)})</div><div style="font-size:12px; color:var(--muted); margin-top:4px;">ऑटो-रिप्लाई: ${b.autoReplyEnabled ? "ON" : "OFF"}</div>`;
+            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp Connected (${esc(rt.connectedPhone)})</div><div style="font-size:12px; color:var(--muted); margin-top:4px;">Auto-Reply: ${b.autoReplyEnabled ? "ON" : "OFF"}</div>`;
             renderedQrById.set(b.id, "ready");
           }
         } else {
           pairingWrap.style.display = "block";
           if (rt.qrDataUrl) {
             if (renderedQrById.get(b.id) !== rt.qrDataUrl) {
-              qrBox.innerHTML = `<img src="${rt.qrDataUrl}" alt="QR for ${esc(b.ownerName)}" /><div style="font-size:12px; color:var(--muted); margin-top:8px;">WhatsApp → Linked Devices से स्कैन करें</div>`;
+              qrBox.innerHTML = `<img src="${rt.qrDataUrl}" alt="QR for ${esc(b.ownerName)}" /><div style="font-size:12px; color:var(--muted); margin-top:8px;">Scan with WhatsApp → Linked Devices</div>`;
               renderedQrById.set(b.id, rt.qrDataUrl);
             }
           } else {
             const stateKey = `state:${rt.status}:${rt.lastError || ""}`;
             if (renderedQrById.get(b.id) !== stateKey) {
-              qrBox.innerHTML = `<div style="font-size:13px; color:var(--muted);">स्टेटस: ${esc(rt.status)}${rt.lastError ? " — " + esc(rt.lastError) : ""}</div>`;
+              qrBox.innerHTML = `<div style="font-size:13px; color:var(--muted);">Status: ${esc(rt.status)}${rt.lastError ? " — " + esc(rt.lastError) : ""}</div>`;
               renderedQrById.set(b.id, stateKey);
             }
           }
         }
         if (rt.pairingCode) {
-          card.querySelector('[data-role="pairOut"]').textContent = `कोड: ${rt.pairingCode}`;
+          card.querySelector('[data-role="pairOut"]').textContent = `Code: ${rt.pairingCode}`;
         }
       }
     }
@@ -374,7 +485,7 @@
       let delay = 4000;
       try {
         const res = await api("/api/bots");
-        renderBotsList(res.bots || []);
+        renderBotsList(res.bots || [], Boolean(res.cloudPersistenceEnabled));
         if ((res.bots || []).some((b) => b.runtime.status === "initializing" || b.runtime.status === "qr")) {
           delay = 1500;
         }
@@ -395,7 +506,7 @@
       e.preventDefault();
       const msg = document.getElementById("createBotMsg");
       msg.className = "msg";
-      msg.textContent = "बॉट और QR स्कैनर बन रहा है...";
+      msg.textContent = "Creating bot and QR scanner...";
       try {
         await api("/api/bots", {
           method: "POST",
@@ -403,17 +514,56 @@
             ownerName: document.getElementById("botOwnerName").value,
             businessType: document.getElementById("botBusinessType").value,
             purpose: document.getElementById("botPurpose").value,
-            languagePreference: document.getElementById("botLanguage").value
+            customerBehavior: document.getElementById("botCustomerBehavior").value,
+            languagePreference: document.getElementById("botLanguage").value,
+            googleLink: document.getElementById("botGoogleLink").value,
+            reviewLink: document.getElementById("botReviewLink").value,
+            menuFileName: selectedMenuFileName,
+            menuContent: document.getElementById("botMenuContent").value
           })
         });
-        msg.textContent = "बॉट बन गया! नीचे आपका अलग QR कोड कुछ सेकंड में दिख जाएगा।";
+        msg.textContent = "Bot created! Your dedicated QR code will appear below in a few seconds.";
         document.getElementById("createBotForm").reset();
+        selectedMenuFileName = "";
+        document.getElementById("botMenuFileStatus").textContent = "File is optional — pick a menu/price-list file or paste text below.";
+        document.getElementById("botMenuFileStatus").style.color = "var(--muted)";
         loadBots();
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = err.message;
       }
     });
+
+    function toggleEditPanel(id) {
+      const card = document.querySelector(`[data-bot-id="${id}"]`);
+      const panel = card.querySelector('[data-role="editPanel"]');
+      panel.style.display = panel.style.display === "none" ? "block" : "none";
+    }
+
+    async function saveBotDetails(id) {
+      const card = document.querySelector(`[data-bot-id="${id}"]`);
+      const editMsg = card.querySelector('[data-role="editMsg"]');
+      editMsg.className = "msg";
+      editMsg.textContent = "Saving...";
+      try {
+        await api(`/api/bots/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            purpose: card.querySelector('[data-role="editPurpose"]').value,
+            customerBehavior: card.querySelector('[data-role="editCustomerBehavior"]').value,
+            googleLink: card.querySelector('[data-role="editGoogleLink"]').value,
+            reviewLink: card.querySelector('[data-role="editReviewLink"]').value,
+            menuFileName: card.querySelector('[data-role="editMenuFileName"]').value,
+            menuContent: card.querySelector('[data-role="editMenuContent"]').value
+          })
+        });
+        editMsg.textContent = "Menu & links updated!";
+        loadBots();
+      } catch (err) {
+        editMsg.className = "msg err";
+        editMsg.textContent = err.message;
+      }
+    }
 
     async function toggleBot(id, enabled) {
       await api(`/api/bots/${id}/toggle`, {
@@ -427,13 +577,13 @@
       const card = document.querySelector(`[data-bot-id="${id}"]`);
       const phone = card.querySelector('[data-role="pairPhone"]').value;
       const out = card.querySelector('[data-role="pairOut"]');
-      out.textContent = "कोड बन रहा है...";
+      out.textContent = "Generating code...";
       try {
         const res = await api(`/api/bots/${id}/pairing-code`, {
           method: "POST",
           body: JSON.stringify({ phone })
         });
-        out.textContent = `कोड: ${res.code}`;
+        out.textContent = `Code: ${res.code}`;
       } catch (err) {
         out.textContent = err.message;
       }
@@ -464,7 +614,7 @@
       const out = card.querySelector('[data-role="testOut"]');
       if (!input) return;
       out.style.display = "block";
-      out.textContent = "प्रोसेस हो रहा है...";
+      out.textContent = "Processing...";
       try {
         const res = await api(`/api/bots/${id}/test`, {
           method: "POST",
