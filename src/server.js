@@ -1,7 +1,8 @@
 const path = require("path");
 const express = require("express");
 const QRCode = require("qrcode");
-const { PORT, getSettings, updateSettings } = require("./config");
+const { PORT, DATA_DIR, getSettings, updateSettings } = require("./config");
+const cloudStore = require("./cloudStore");
 const {
   listCustomers,
   upsertCustomer,
@@ -25,7 +26,7 @@ const {
 } = require("./scheduler");
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "6mb" }));
 const publicDir = path.join(__dirname, "..", "public");
 setupAuthRoutes(app, publicDir, { allowPublicCheckin: false });
 app.use(
@@ -72,7 +73,8 @@ app.get("/api/status", (_req, res) => {
         (settings.aiProvider === "groq" && settings.groqApiKey)
     ),
     aiProvider: settings.aiProvider,
-    autoReplyEnabled: settings.autoReplyEnabled !== false
+    autoReplyEnabled: settings.autoReplyEnabled !== false,
+    cloudPersistenceEnabled: cloudStore.isCloudEnabled()
   });
 });
 
@@ -200,7 +202,7 @@ app.post("/api/chat/test", async (req, res) => {
     }
     const result = await generateHumanReply({
       phone: null,
-      customerName: name || "राहुल",
+      customerName: name || "Rahul",
       userMessage: message
     });
     res.json({ ok: true, ...result });
@@ -307,7 +309,11 @@ app.get("/api/logs", (_req, res) => {
 });
 
 app.get("/api/bots", (_req, res) => {
-  res.json({ ok: true, bots: botManager.listBotsWithStatus() });
+  res.json({
+    ok: true,
+    cloudPersistenceEnabled: cloudStore.isCloudEnabled(),
+    bots: botManager.listBotsWithStatus()
+  });
 });
 
 app.post("/api/bots", (req, res) => {
@@ -317,6 +323,25 @@ app.post("/api/bots", (req, res) => {
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
+});
+
+app.patch("/api/bots/:id", (req, res) => {
+  const b = req.body || {};
+  const patch = {};
+  if (typeof b.ownerName === "string" && b.ownerName.trim()) patch.ownerName = b.ownerName.trim();
+  if (typeof b.businessType === "string") patch.businessType = b.businessType.trim() || "Personal / Business";
+  if (typeof b.purpose === "string") patch.purpose = b.purpose.trim();
+  if (typeof b.customerBehavior === "string") patch.customerBehavior = b.customerBehavior.trim().slice(0, 4000);
+  if (typeof b.languagePreference === "string") patch.languagePreference = b.languagePreference || "auto";
+  if (typeof b.googleLink === "string") patch.googleLink = b.googleLink.trim().slice(0, 500);
+  if (typeof b.reviewLink === "string") patch.reviewLink = b.reviewLink.trim().slice(0, 500);
+  if (typeof b.menuFileName === "string") patch.menuFileName = b.menuFileName.trim().slice(0, 160);
+  if (typeof b.menuContent === "string") patch.menuContent = b.menuContent.trim().slice(0, 250000);
+
+  const bot = botManager.updateBotConfig(req.params.id, patch);
+  if (!bot) return res.status(404).json({ ok: false, error: "Bot not found" });
+  addLog("multibot", `Updated details/menu/links for "${bot.ownerName}" (${bot.id})`);
+  res.json({ ok: true, bot });
 });
 
 app.post("/api/bots/:id/toggle", (req, res) => {
@@ -384,11 +409,12 @@ app.delete("/api/bots/:id", async (req, res) => {
   }
 });
 
-function startServer({ skipWhatsApp = false } = {}) {
+async function startServer({ skipWhatsApp = false } = {}) {
+  await cloudStore.restoreAppData(DATA_DIR);
   startSchedulers();
   if (!skipWhatsApp) {
     whatsapp.start();
-    botManager.startPreviouslyAuthenticatedBots();
+    await botManager.startPreviouslyAuthenticatedBots();
   }
   return app.listen(PORT, () => {
     console.log(`\n🍽️  CHATKARA WhatsApp Automation running at http://localhost:${PORT}`);
