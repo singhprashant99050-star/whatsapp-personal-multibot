@@ -72,6 +72,9 @@ function buildCustomBotPrompt(bot, customerName, userMessage = "") {
       : "Match the sender's language and script: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.";
 
   const optionalSections = [];
+  if (bot.customerBehavior) {
+    optionalSections.push(`Business Owner's Exact Customer Handling Instructions (Follow Strictly):\n${bot.customerBehavior}`);
+  }
   if (bot.googleLink) {
     optionalSections.push(`Google Link (Maps/Website): ${bot.googleLink}`);
   }
