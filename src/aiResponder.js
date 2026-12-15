@@ -2,21 +2,50 @@ const { getSettings } = require("./config");
 const { getActiveOffer, getConversation } = require("./store");
 const { searchMenu, getMenuSummary } = require("./menuLoader");
 
+function cleanShortReply(raw) {
+  const text = String(raw || "").replace(/\r/g, "").trim();
+  if (!text) return "";
+
+  // Deduplicate repeated lines or repeated sentences (prevents repeating same point 2-3 times)
+  const parts = text
+    .split(/\n+|(?<=[.!?।])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const unique = [];
+  const seen = new Set();
+  for (const part of parts) {
+    const norm = part.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    unique.push(part);
+    if (unique.length >= 2) break;
+  }
+
+  let out = unique.join(" ").trim();
+  if (out.length > 260) {
+    out = `${out.slice(0, 257).trim()}...`;
+  }
+  return out || text;
+}
+
 function buildCustomBotPrompt(bot, customerName) {
   const langRule =
     bot.languagePreference === "english"
       ? "Default to clear English, and reply in Hindi/Hinglish only if the sender writes in Hindi/Hinglish."
-      : "Strictly match the sender's language and script: Hinglish (Roman letters) -> Hinglish; Hindi (Devanagari) -> Hindi; English -> English.";
+      : "Match the sender's language and script: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.";
 
   return [
-    `You are the dedicated WhatsApp AI assistant for "${bot.ownerName}" (${bot.businessType || "Personal / Business"}).`,
-    `Details & Instructions provided by ${bot.ownerName}:\n${bot.purpose || "Reply politely, helpfully, and naturally."}`,
-    `Sender Name: ${customerName || "Friend"}`,
-    `Rules:`,
-    `1. Reply naturally, concisely (1-3 short lines), and warmly like a helpful human.`,
-    `2. Answer questions directly using the details above. Only mention ${bot.ownerName} will follow up if a specific private detail or commitment is missing.`,
-    `3. ${langRule}`,
-    `4. Never mention any unrelated business or restaurant unless it is in the details above.`
+    `You are the primary WhatsApp responder for "${bot.ownerName}" (${bot.businessType || "Personal / Business"}).`,
+    `Context & Details:\n${bot.purpose || "Reply helpfully and concisely."}`,
+    `Saved Contact Name of Sender: ${customerName || "Friend"}`,
+    `Strict Rules:`,
+    `1. Keep replies VERY SHORT and meaningful: maximum 1-2 short sentences (under 30 words total). No filler, no rambling.`,
+    `2. Address the sender naturally using their Saved Contact Name if meaningful (e.g., Mummy, Papa, Bhai, Didi, or their name) in a warm, respectful tone.`,
+    `3. NEVER repeat the same sentence, greeting, or point twice.`,
+    `4. Answer every question directly yourself. NEVER say "${bot.ownerName} will reply", "iska answer ${bot.ownerName} dega", "owner will tell you", or defer to anyone else.`,
+    `5. ${langRule}`,
+    `6. Never mention unrelated businesses or restaurants unless stated in Details above.`
   ].join("\n\n");
 }
 
@@ -29,53 +58,44 @@ function buildSystemPrompt(customerName, userMessage, customBot = null) {
   if (settings.botMode === "personal") {
     const owner = settings.ownerName || "Prashant";
     return [
-      `You are ${owner}'s smart, warm, conversational personal WhatsApp assistant.`,
-      `Sender Name: ${customerName || "Friend"}`,
-      `Rules:`,
-      `1. Identity: Only if someone explicitly asks who you are ("tum kaun ho?", "who are you?"), say you are ${owner}'s assistant.`,
-      `2. Answer thoughtfully and directly yourself! Understand what the friend is asking and keep a natural, friendly, human conversation going (1-3 short lines)—do NOT brush off normal questions, opinions, plans, or casual chat.`,
-      `3. NEVER repeat "Iska reply ${owner} de dega" or "${owner} will reply" unless someone asks a strictly private real-time fact impossible for you to know (like ${owner}'s exact live GPS location right now, private money/OTP matters, or a firm time commitment). Even then, say it naturally once and still be helpful.`,
-      `4. Strictly match the sender's language and script:`,
-      `   - Hinglish (Hindi words in Roman letters like "kaise ho", "kya kar rahe ho") -> reply in natural Hinglish (Roman letters).`,
-      `   - Hindi (Devanagari script like "कैसे हो", "क्या कर रहे हो") -> reply in Hindi (Devanagari script).`,
-      `   - English -> reply in English.`,
-      `5. Never mention any restaurant, menu, prices, or business promotions.`
+      `You are ${owner}'s sharp, friendly personal WhatsApp responder.`,
+      `Saved Contact Name of Sender: ${customerName || "Friend"}`,
+      `Strict Rules:`,
+      `1. Keep every reply VERY SHORT and to the point: maximum 1-2 short sentences (under 25-30 words). No unnecessary chatter or long messages.`,
+      `2. Address the sender naturally by their Saved Contact Name (for example: Mummy, Papa, Bhai, Didi, Sir, or their saved name) in an appropriate respectful or friendly tone.`,
+      `3. NEVER repeat the same point or phrase more than once.`,
+      `4. Answer directly yourself like a real person on WhatsApp. NEVER say "${owner} will reply", "iska reply ${owner} de dega", "owner will answer", or push questions off to someone else.`,
+      `5. Identity: Only if directly asked "who are you?" / "kaun ho?", say you are ${owner}'s assistant.`,
+      `6. Match language & script cleanly: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.`,
+      `7. Never mention any restaurant, menu, or business promotions.`
     ].join("\n\n");
   }
 
   const summary = getMenuSummary();
-  const matches = searchMenu(userMessage, 12);
+  const matches = searchMenu(userMessage, 8);
   const activeOffer = getActiveOffer();
 
   const matchedText =
     matches.length > 0
       ? matches
-          .map((d) => `- ${d.name} (${d.type === "veg" ? "Veg" : "Non-Veg"}) — ${d.price}: ${d.desc}`)
+          .map((d) => `- ${d.name} (${d.type === "veg" ? "Veg" : "Non-Veg"}) — ${d.price}`)
           .join("\n")
-      : "No exact dish keyword matched; share popular categories or ask what they are craving.";
+      : "No exact dish matched; suggest popular Veg/Non-Veg picks or table booking.";
 
   const offerText = activeOffer
-    ? `Active Offer: "${activeOffer.title}" — ${activeOffer.message}${
-        activeOffer.validUntil ? ` (Valid till ${activeOffer.validUntil})` : ""
-      }`
+    ? `Active Offer: "${activeOffer.title}" — ${activeOffer.message}`
     : "No special offer currently active.";
 
   return [
-    `You are a warm, friendly human-like hospitality host on WhatsApp for "${settings.restaurantName}" restaurant.`,
-    `Reply naturally like a real person on WhatsApp (concise 1-4 short lines, warm tone). Default to clear, friendly English for all messages. ONLY reply in Hindi if the customer specifically writes in Hindi or asks to speak in Hindi. Never say you are an AI or bot unless directly asked.`,
-    `Customer Name: ${customerName || "Guest"}`,
-    `Restaurant Hours: ${settings.restaurantHours}`,
-    `Location: ${settings.restaurantLocation}`,
-    `Contact Phone: ${settings.restaurantPhone || "+91 93087 53934"}`,
-    `Google Review Link: ${settings.googleReviewUrl}`,
-    `Total Menu Dishes: ${summary.totalDishes}. Categories: ${summary.categoryNames}`,
-    offerText,
-    `Relevant Menu Items for this message:\n${matchedText}`,
-    `Rules:`,
-    `1. Only quote dish names and prices from the menu items listed above. Never invent dishes or prices.`,
-    `2. If they ask for a dish not listed above, politely ask which category or dish name they'd like, or offer Veg/Non-Veg recommendations.`,
-    `3. If they want to book a table or place an order, collect: party size/items, time, and confirm politely.`,
-    `4. If they express satisfaction or ask to leave feedback, share the Google Review link warmly.`
+    `You are the official WhatsApp host for "${settings.restaurantName}" restaurant.`,
+    `Customer: ${customerName || "Guest"} | Hours: ${settings.restaurantHours} | Location: ${settings.restaurantLocation} | Phone: ${settings.restaurantPhone || "+91 93087 53934"}`,
+    `Menu (${summary.totalDishes} dishes):\n${matchedText}\n${offerText}`,
+    `Strict Rules:`,
+    `1. Stay 100% focused on ${settings.restaurantName}'s food, dishes, prices, offers, and table booking/orders. Steer off-topic chat politely back to dining or ordering.`,
+    `2. Gently persuade the customer to visit, try a recommended dish, or book a table right away.`,
+    `3. Keep replies VERY SHORT: 1-2 crisp sentences (under 35 words). Never repeat yourself or write long paragraphs.`,
+    `4. Only quote dishes & prices listed above. NEVER say owner/manager will reply—handle it directly.`,
+    `5. Default to clear English; reply in Hindi/Hinglish only if the customer uses Hindi/Hinglish.`
   ].join("\n\n");
 }
 
@@ -84,7 +104,6 @@ async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessa
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  // Gemini requires strict alternating user/model turns starting with user
   const rawTurns = [
     ...history.map((msg) => ({
       role: msg.role === "assistant" ? "model" : "user",
@@ -105,8 +124,8 @@ async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessa
   }
 
   const generationConfig = {
-    temperature: 0.7,
-    maxOutputTokens: 1024
+    temperature: 0.5,
+    maxOutputTokens: 140
   };
   if (model.includes("3.8")) {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -133,14 +152,14 @@ async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessa
   const data = await res.json();
   const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
   if (!reply) throw new Error("Gemini returned empty response");
-  return reply;
+  return cleanShortReply(reply);
 }
 
 async function callGeminiFree({ apiKey, model, systemPrompt, history, userMessage }) {
   try {
     return await callGeminiModel({ apiKey, model, systemPrompt, history, userMessage });
   } catch (err) {
-    if ((err.status === 503 || err.status === 429) && model !== "gemini-3.5-flash-lite") {
+    if ((err.status === 503 || err.status === 429 || err.status === 404) && model !== "gemini-3.5-flash-lite") {
       return await callGeminiModel({
         apiKey,
         model: "gemini-3.5-flash-lite",
@@ -174,8 +193,8 @@ async function callGroqFree({ apiKey, model, systemPrompt, history, userMessage 
     body: JSON.stringify({
       model,
       messages,
-      temperature: 0.7,
-      max_tokens: 320
+      temperature: 0.5,
+      max_tokens: 140
     })
   });
 
@@ -187,7 +206,7 @@ async function callGroqFree({ apiKey, model, systemPrompt, history, userMessage 
   const data = await res.json();
   const reply = data?.choices?.[0]?.message?.content?.trim();
   if (!reply) throw new Error("Groq returned empty response");
-  return reply;
+  return cleanShortReply(reply);
 }
 
 function detectLangMode(userMessage) {
@@ -215,36 +234,28 @@ function buildPersonalFallbackReply(customerName, userMessage) {
   const text = String(userMessage || "").toLowerCase().trim();
 
   if (/(kaun ho|kon ho|who are you|who is this|कौन हो|किसका नंबर)/i.test(text)) {
-    if (lang === "hindi") return `नमस्ते${friend ? ` ${friend}` : ""}! मैं ${owner} का असिस्टेंट हूँ। 😊`;
-    if (lang === "hinglish") return `Hey${friend ? ` ${friend}` : ""}! Main ${owner} ka assistant hoon. 😊`;
-    return `Hey${friend ? ` ${friend}` : ""}! I'm ${owner}'s assistant. 😊`;
+    if (lang === "hindi") return `नमस्ते${friend ? ` ${friend}` : ""}! मैं ${owner} का असिस्टेंट हूँ। बताइए क्या बात है?`;
+    if (lang === "hinglish") return `Hey${friend ? ` ${friend}` : ""}! Main ${owner} ka assistant hoon. Batao kya kaam hai?`;
+    return `Hey${friend ? ` ${friend}` : ""}! I'm ${owner}'s assistant. What's up?`;
   }
   if (/(kahan|kidhar|where are you|location|कहाँ|किधर)/i.test(text)) {
-    if (lang === "hindi") return `इसका रिप्लाई ${owner} खुद दे देगा। 😊`;
-    if (lang === "hinglish") return `Iska reply ${owner} de dega! 😊`;
-    return `${owner} will reply to this himself! 😊`;
+    if (lang === "hindi") return `यहीं ऑनलाइन हूँ! बताइए क्या काम था?`;
+    if (lang === "hinglish") return `Yahin hoon bhai! Batao kya kaam tha?`;
+    return `Right here! What do you need?`;
   }
   if (/(kaise ho|kya haal|how are you|how r u|what's up|wassup|कैसे हो|क्या हाल)/i.test(text)) {
-    if (lang === "hindi") {
-      return `नमस्ते${friend ? ` ${friend}` : ""}! सब बढ़िया है 😊 आप बताओ, क्या चल रहा है?`;
-    }
-    if (lang === "hinglish") {
-      return `Hey${friend ? ` ${friend}` : ""}! Sab badhiya hai 😊 Tu bata, kya chal raha hai?`;
-    }
-    return `Hey${friend ? ` ${friend}` : ""}! Doing great 😊 How about you?`;
+    if (lang === "hindi") return `बढ़िया हूँ${friend ? ` ${friend}` : ""}! आप बताओ, सब ठीक?`;
+    if (lang === "hinglish") return `Sab badhiya hai${friend ? ` ${friend}` : ""}! Tu bata, kya chal raha?`;
+    return `Doing great${friend ? `, ${friend}` : ""}! How about you?`;
   }
   if (/^(hi|hello|hey|hlo|yo|namaste|नमस्ते)\b/i.test(text)) {
-    if (lang === "hindi") {
-      return `नमस्ते${friend ? ` ${friend}` : ""}! मैं ${owner} का असिस्टेंट हूँ 😊 बताइए क्या बात है?`;
-    }
-    if (lang === "hinglish") {
-      return `Hey${friend ? ` ${friend}` : ""}! Main ${owner} ka assistant hoon 😊 Batao kya haal hai?`;
-    }
-    return `Hey${friend ? ` ${friend}` : ""}! I'm ${owner}'s assistant 😊 How can I help?`;
+    if (lang === "hindi") return `नमस्ते${friend ? ` ${friend}` : ""}! बताइए कैसे मदद करूँ?`;
+    if (lang === "hinglish") return `Hey${friend ? ` ${friend}` : ""}! Batao kya haal hai?`;
+    return `Hey${friend ? ` ${friend}` : ""}! How's it going?`;
   }
-  if (lang === "hindi") return `जी${friend ? ` ${friend}` : ""}, इसका रिप्लाई ${owner} दे देगा! 👍`;
-  if (lang === "hinglish") return `Haan${friend ? ` ${friend}` : ""}, iska reply ${owner} de dega! 👍`;
-  return `Got it${friend ? `, ${friend}` : ""}! ${owner} will reply to this! 👍`;
+  if (lang === "hindi") return `जी${friend ? ` ${friend}` : ""}, समझ गया—आगे बताइए!`;
+  if (lang === "hinglish") return `Haan${friend ? ` ${friend}` : ""}, samajh gaya—aage batao!`;
+  return `Got it${friend ? `, ${friend}` : ""}! Tell me more.`;
 }
 
 function buildLocalMenuReply(customerName, userMessage, history = []) {
@@ -259,72 +270,72 @@ function buildLocalMenuReply(customerName, userMessage, history = []) {
   const nameClean = customerName && customerName !== "Guest" ? customerName : "";
   const greetingHi = nameClean ? `${nameClean} जी` : "जी";
   const lastAssistant = [...history].reverse().find((m) => m.role === "assistant")?.text || "";
-  const inTableBookingFlow = /book a table|टेबल बुक करने के लिए/i.test(lastAssistant);
+  const inTableBookingFlow = /book a table|टेबल बुक/i.test(lastAssistant);
 
   if (inTableBookingFlow) {
     const hasGuestCount = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(people|persons|guests|log|लोग|जन)/i.test(text);
     const hasTime = /\b(\d{1,2}(:\d{2})?\s*(am|pm)|baje|बजे|evening|night|lunch|dinner)\b/i.test(text);
     if (hasGuestCount && hasTime) {
       return useHindi
-        ? `बढ़िया ${greetingHi}! 😊 *${settings.restaurantName}* के लिए आपकी टेबल रिक्वेस्ट (${userMessage}) नोट कर ली गई है। जल्द ही कन्फ़र्मेशन मिल जाएगा, या आप ${settings.restaurantPhone || "+91 93087 53934"} पर कॉल कर सकते हैं।`
-        : `Got it${nameClean ? `, ${nameClean}` : ""}! 😊 Your table request at *${settings.restaurantName}* is noted (${userMessage}). Our team will confirm shortly, or feel free to call ${settings.restaurantPhone || "+91 93087 53934"}.`;
+        ? `आपकी टेबल (${userMessage}) *${settings.restaurantName}* में नोट कर ली है! कोई खास डिश पहले से तैयार रखें?`
+        : `Your table (${userMessage}) at *${settings.restaurantName}* is set! Should we keep any signature dish ready for you?`;
     }
     return useHindi
-      ? `धन्यवाद ${greetingHi}! यह नोट कर लिया (${userMessage}) 👍 कृपया यह भी बता दें कि ${!hasTime ? "कितने बजे" : "कितने लोगों"} के लिए टेबल चाहिए?`
-      : `Thanks! Noted (${userMessage}) 👍 Could you also share ${!hasTime ? "what time" : "how many guests"} you'd like the table for?`;
+      ? `नोट कर लिया—बस ${!hasTime ? "कितने बजे" : "कितने लोग"} आएंगे यह बता दें ताकि टेबल पक्की कर दूँ!`
+      : `Noted! Just share ${!hasTime ? "the time" : "how many guests"} so I can lock in your table.`;
   }
 
   if (/^(hi|hello|hey|namaste|नमस्ते|hlo)\b/i.test(text.trim())) {
     if (useHindi) {
-      const offerNote = activeOffer ? `\n\n🎁 आज का ऑफर: *${activeOffer.title}* — ${activeOffer.message}` : "";
-      return `नमस्ते ${greetingHi}! 😊 *${settings.restaurantName}* में आपका स्वागत है। बताइए आज आप क्या खाना पसंद करेंगे—वेज, नॉन-वेज, बिरयानी या टेबल बुकिंग?${offerNote}`;
+      return activeOffer
+        ? `*${settings.restaurantName}* में स्वागत है! आज *${activeOffer.title}* चल रहा है—क्या आज के लिए टेबल बुक करें?`
+        : `*${settings.restaurantName}* में स्वागत है! हमारी स्पेशल बिरयानी या पनीर टिक्का ट्राई करेंगे, या टेबल बुक करूँ?`;
     }
-    const offerNote = activeOffer ? `\n\n🎁 Today's Special: *${activeOffer.title}* — ${activeOffer.message}` : "";
-    return `Welcome to *${settings.restaurantName}*${nameClean ? `, ${nameClean}` : ""}! 🍽️😊 We're delighted to have you here. How can I help you today—would you like to explore our menu, check today's specials, or book a table?${offerNote}`;
+    return activeOffer
+      ? `Welcome to *${settings.restaurantName}*! Don't miss *${activeOffer.title}*—shall I book a table or share our specials?`
+      : `Welcome to *${settings.restaurantName}*! Craving our signature biryani or tandoori starters today? Shall I reserve a table?`;
   }
 
   if (/(book|table|reserv|seat|टेबल|बुक)/i.test(text)) {
     return useHindi
-      ? `बिल्कुल ${greetingHi}! 😊 *${settings.restaurantName}* में टेबल बुक करने के लिए कृपया बताएं:\n1. कितने लोग आएंगे?\n2. किस तारीख और कितने बजे आना चाहेंगे?\n\n(हम रोज़ाना ${settings.restaurantHours} खुले रहते हैं, या आप ${settings.restaurantPhone || "+91 93087 53934"} पर कॉल भी कर सकते हैं।)`
-      : `Sure${nameClean ? ` ${nameClean}` : ""}! 😊 I'd be happy to help book a table at *${settings.restaurantName}*.\nPlease share:\n1. Date & time\n2. Number of guests\n\n(We're open ${settings.restaurantHours}, or you can call us at ${settings.restaurantPhone || "+91 93087 53934"}.)`;
+      ? `जरूर! कितने लोगों के लिए और कितने बजे की टेबल बुक करूँ?`
+      : `We'd love to host you at *${settings.restaurantName}*! For how many guests and what time should I book your table?`;
   }
 
   if (/(time|timing|open|close|location|address|phone|number|call|कहाँ|समय|खुला|नंबर)/i.test(text)) {
     return useHindi
-      ? `*${settings.restaurantName}* रोज़ाना ${settings.restaurantHours} तक खुला रहता है।\n📍 पता: ${settings.restaurantLocation}\n📞 फ़ोन: ${settings.restaurantPhone || "+91 93087 53934"}\n\nबताइए क्या मैं आपके लिए टेबल या ऑर्डर नोट करूँ? 😊`
-      : `*${settings.restaurantName}* is open daily from ${settings.restaurantHours}.\n📍 Address: ${settings.restaurantLocation}\n📞 Phone: ${settings.restaurantPhone || "+91 93087 53934"}\n\nWould you like to book a table or check our menu? 😊`;
+      ? `*${settings.restaurantName}* रोज़ ${settings.restaurantHours} तक खुला है (${settings.restaurantLocation})। आज के लिए टेबल बुक करूँ?`
+      : `*${settings.restaurantName}* is open daily ${settings.restaurantHours} at ${settings.restaurantLocation}. Want me to reserve a table?`;
   }
 
   if (/(offer|discount|deal|ऑफर|छूट)/i.test(text)) {
     if (useHindi) {
       return activeOffer
-        ? `🎉 जी हाँ! अभी हमारा ऑफर चल रहा है: *${activeOffer.title}*\n${activeOffer.message}`
-        : `अभी कोई नया स्पेशल ऑफर लाइव नहीं है, लेकिन हमारी 339+ डिशें ताज़ा बनती हैं! बताइए क्या ट्राई करना चाहेंगे?`;
+        ? `अभी *${activeOffer.title}* चल रहा है—${activeOffer.message}। अभी टेबल बुक करें?`
+        : `आज हमारे शेफ़-स्पेशल कॉम्बो और ताज़ा तंदूरी प्लैटर बेस्ट वैल्यू में हैं—क्या ऑर्डर देखना चाहेंगे?`;
     }
     return activeOffer
-      ? `🎉 Yes! We currently have a special offer: *${activeOffer.title}*\n${activeOffer.message}`
-      : `No special promo is active right now, though all 339+ dishes on our menu are freshly prepared! What are you craving today? 😊`;
+      ? `Enjoy *${activeOffer.title}* — ${activeOffer.message}! Ready to book a table or order?`
+      : `Our freshly prepared chef specials and combo platters are a guest favorite today—want to see top picks or book a table?`;
   }
 
   if (/(review|feedback|rating|रिव्यू)/i.test(text)) {
     return useHindi
-      ? `आपका फीडबैक हमारे लिए बहुत मायने रखता है! 🙏 कृपया यहाँ Google Review दे दें:\n${settings.googleReviewUrl}`
-      : `Your feedback means a lot to us! 🙏 Please share a quick Google Review here:\n${settings.googleReviewUrl}`;
+      ? `आपके प्यार के लिए धन्यवाद! कृपया यहाँ रिव्यू दें: ${settings.googleReviewUrl}`
+      : `Thank you for dining with us! Share a quick review here: ${settings.googleReviewUrl}`;
   }
 
-  const matches = searchMenu(userMessage, 5);
+  const matches = searchMenu(userMessage, 3);
   if (matches.length > 0) {
-    const lines = matches.map(
-      (d) => `• *${d.name}* (${d.type === "veg" ? "🟢 Veg" : "🔴 Non-Veg"}) — ${d.price}`
-    );
+    const lines = matches.map((d) => `*${d.name}* (${d.price})`).join(", ");
     return useHindi
-      ? `यहाँ आपके लिए कुछ बढ़िया विकल्प हैं:\n${lines.join("\n")}\n\nबताइए इनमें से कौन-सा ऑर्डर करें या कुछ और देखना चाहेंगे? 😊`
-      : `Here are some great picks from our menu:\n${lines.join("\n")}\n\nLet me know which one you'd like or if you want more options! 😊`;
+      ? `हमारे बेस्ट विकल्प: ${lines}। ऑर्डर या टेबल बुकिंग के लिए बताएं!`
+      : `Guest favorites right now: ${lines}. Shall I help you order or reserve a table?`;
   }
 
   return useHindi
-    ? `नमस्ते ${greetingHi}! 😊 बताइए आप किस डिश, कीमत, ऑफर या टेबल बुकिंग के बारे में जानना चाहते हैं? मैं अभी मदद कर देता हूँ!`
-    : `Welcome to *${settings.restaurantName}*${nameClean ? `, ${nameClean}` : ""}! 😊 Let me know which dish, price, offer, or table booking you'd like help with!`;
+    ? `*${settings.restaurantName}* में आज क्या पसंद करेंगे—बिरयानी, पनीर स्पेशल या टेबल बुकिंग?`
+    : `At *${settings.restaurantName}*, our fresh biryani and tandoori starters are must-tries! Would you like menu picks or a table booking?`;
 }
 
 async function generateHumanReply({ phone, customerName, userMessage, customBot = null, historyOverride = null }) {
@@ -332,7 +343,7 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
   const history = Array.isArray(historyOverride)
     ? historyOverride
     : phone
-    ? getConversation(phone, 10)
+    ? getConversation(phone, 6)
     : [];
   const systemPrompt = buildSystemPrompt(customerName, userMessage, customBot);
 
@@ -371,10 +382,10 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
     const sender = customerName && customerName !== "Guest" ? ` ${customerName}` : "";
     const fallback =
       lang === "hindi"
-        ? `नमस्ते${sender}! मैं ${customBot.ownerName} (${customBot.businessType || "Assistant"}) का WhatsApp बॉट हूँ। 😊 बताइए क्या मदद कर सकता हूँ?`
+        ? `नमस्ते${sender}! बताइए ${customBot.businessType || "काम"} से जुड़ी क्या मदद करूँ?`
         : lang === "hinglish"
-        ? `Hey${sender}! Main ${customBot.ownerName} (${customBot.businessType || "Assistant"}) ka WhatsApp bot hoon. 😊 Batao kaise help kar sakta hoon?`
-        : `Hi${sender}! I'm ${customBot.ownerName}'s WhatsApp assistant (${customBot.businessType || "General"}). 😊 How can I help you today?`;
+        ? `Hey${sender}! Batao ${customBot.businessType || "kaam"} mein kya help chahiye?`
+        : `Hi${sender}! How can I help you with ${customBot.businessType || "our services"} today?`;
     return { reply: fallback, engine: "custom-bot-fallback" };
   }
 
