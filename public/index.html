@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -253,7 +253,7 @@
     <div class="brand-group">
       <div>
         <h1 class="brand-title">Prashant WhatsApp Desk</h1>
-        <p class="brand-sub">Personal Messaging Control • Hinglish, हिंदी &amp; English</p>
+        <p class="brand-sub">Personal Messaging Control • English, Hinglish &amp; Hindi AI</p>
       </div>
       <nav class="nav-tabs" aria-label="Workspace navigation">
         <a href="/" class="nav-tab active">Personal Desk</a>
@@ -261,6 +261,7 @@
       </nav>
     </div>
     <div class="header-controls">
+      <span id="cloudPill" class="status-pill">Checking storage...</span>
       <span id="headerBotStatusPill" class="status-pill ready">Bot: ON</span>
       <button type="button" id="botOnBtn" class="btn-on" style="padding:6px 12px; font-size:12px;">ON</button>
       <button type="button" id="botOffBtn" class="btn-off" style="padding:6px 12px; font-size:12px;">OFF</button>
@@ -271,79 +272,81 @@
 
   <main class="container">
     <section class="stats-grid" aria-label="Personal Summary">
-      <div class="stat-card"><div class="stat-val" id="statCustomers">0</div><div class="stat-label">कुल चैट कॉन्टैक्ट्स</div></div>
-      <div class="stat-card"><div class="stat-val" id="statBotState">ON</div><div class="stat-label">पर्सनल ऑटो-रिप्लाई</div></div>
-      <div class="stat-card"><div class="stat-val" id="statAiEngine">Ready</div><div class="stat-label">रिस्पॉन्स इंजन</div></div>
+      <div class="stat-card"><div class="stat-val" id="statCustomers">0</div><div class="stat-label">Total Chat Contacts</div></div>
+      <div class="stat-card"><div class="stat-val" id="statBotState">ON</div><div class="stat-label">Personal Auto-Reply</div></div>
+      <div class="stat-card"><div class="stat-val" id="statAiEngine">Ready</div><div class="stat-label">Response Engine</div></div>
     </section>
 
     <section class="two-col">
       <div class="card">
-        <h2>1. WhatsApp कनेक्शन</h2>
+        <h2>1. WhatsApp Connection</h2>
         <div class="qr-box" id="qrBox">
-          <p style="color:var(--muted); font-size:13px;">WhatsApp स्टेटस लोड हो रहा है...</p>
+          <p style="color:var(--muted); font-size:13px;">Loading WhatsApp status...</p>
         </div>
         <div id="pairingBox" class="pairing-box">
-          <strong style="font-size:12px; color:#e4e4e7;">QR स्कैन न हो तो 8-अंकों के कोड से जोड़ें:</strong>
+          <strong style="font-size:12px; color:#e4e4e7;">Can't scan QR? Link using an 8-digit pairing code:</strong>
           <div style="display:flex; gap:8px; margin-top:8px;">
-            <input id="pairingPhoneInput" type="tel" placeholder="आपका नंबर (जैसे 8210493950)" style="flex:1;" />
-            <button type="button" id="getPairingCodeBtn">कोड पाएं</button>
+            <input id="pairingPhoneInput" type="tel" placeholder="Your number (e.g. 8210493950)" style="flex:1;" />
+            <button type="button" id="getPairingCodeBtn">Get Code</button>
           </div>
           <div id="pairingCodeResult" style="margin-top:8px; font-size:13px; font-weight:700; color:var(--yellow-hover);"></div>
           <div class="row-actions" style="margin-top:10px;">
-            <button type="button" id="openVisibleChromeBtn" class="secondary">नया QR / रीकनेक्ट</button>
-            <button type="button" id="resetWaSessionBtn" class="outline" style="color:#fca5a5; border-color:rgba(220,38,38,0.45);">Logout / रीसेट</button>
+            <button type="button" id="openVisibleChromeBtn" class="secondary">New QR / Reconnect</button>
+            <button type="button" id="resetWaSessionBtn" class="outline" style="color:#fca5a5; border-color:rgba(220,38,38,0.45);">Logout / Reset</button>
           </div>
         </div>
         <div class="row-actions" id="connectedActionsRow" style="margin-top:12px; display:none;">
-          <button type="button" id="logoutConnectedBtn" class="btn-off">WhatsApp Logout करें</button>
+          <button type="button" id="logoutConnectedBtn" class="btn-off">Logout WhatsApp</button>
         </div>
       </div>
 
       <div class="card">
-        <h2>2. पर्सनल रिप्लाई टेस्ट करें</h2>
+        <h2>2. Test Personal Reply</h2>
         <p style="font-size:12px; color:var(--muted); margin-top:0;">
-          मैसेज की भाषा के हिसाब से Hinglish, हिंदी या English में तुरंत रिप्लाई प्रिव्यू देखें।
+          Preview instant replies matching the sender's language (English, Hinglish, or Hindi).
         </p>
-        <label for="chatTestName">दोस्त का नाम</label>
+        <label for="chatTestName">Contact / Friend Name</label>
         <input id="chatTestName" type="text" value="Rahul" />
-        <label for="chatTestInput">सैंपल मैसेज</label>
-        <input id="chatTestInput" type="text" placeholder="जैसे: Hello Prashant, kaise ho?" />
+        <label for="chatTestInput">Sample Message</label>
+        <input id="chatTestInput" type="text" placeholder="e.g. Hello Prashant, how are you?" />
         <div class="row-actions">
-          <button type="button" id="chatTestBtn">रिप्लाई टेस्ट करें</button>
+          <button type="button" id="chatTestBtn">Test Reply</button>
         </div>
-        <div class="chat-box" id="chatTestOutput">जवाब यहाँ दिखेगा...</div>
+        <div class="chat-box" id="chatTestOutput">Reply will appear here...</div>
       </div>
     </section>
 
     <section class="card">
-      <h2>3. सेटिंग्स और वेबसाइट पासवर्ड</h2>
+      <h2>3. Settings &amp; Dashboard Password</h2>
       <form id="settingsForm">
         <div class="two-col">
           <div>
-            <label for="setAutoReply">ऑटो-रिप्लाई स्थिति</label>
+            <label for="setAutoReply">Auto-Reply Status</label>
             <select id="setAutoReply">
-              <option value="true">ON — दोस्तों के मैसेज पर अपने आप रिप्लाई जाएगा</option>
-              <option value="false">OFF — ऑटो-रिप्लाई पूरी तरह बंद रहेगा</option>
+              <option value="true">ON — Reply automatically to incoming messages</option>
+              <option value="false">OFF — Auto-reply completely disabled</option>
             </select>
-            <label for="setOwnerName">आपका नाम (ऑनर पहचान)</label>
+            <label for="setOwnerName">Your Name (Owner Identity)</label>
             <input id="setOwnerName" type="text" placeholder="Prashant" />
-            <label for="setDashboardPassword">वेबसाइट लॉक पासवर्ड बदलें (वैकल्पिक)</label>
-            <input id="setDashboardPassword" type="password" placeholder="बदलने के लिए नया पासवर्ड लिखें" />
+            <label for="setDashboardPassword">Change Website Lock Password (Optional)</label>
+            <input id="setDashboardPassword" type="password" placeholder="Enter new password to change" />
           </div>
           <div>
-            <label for="setAiProvider">मॉडल प्रोवाइडर</label>
+            <label for="setAiProvider">AI Model Provider</label>
             <select id="setAiProvider">
               <option value="gemini">Google Gemini (Free Tier)</option>
               <option value="groq">Groq Llama 3 (Free Tier)</option>
             </select>
             <label for="setGeminiKey">Gemini API Key</label>
-            <input id="setGeminiKey" type="password" placeholder="AQ... या AIza..." />
-            <label for="setGroqKey">Groq API Key (वैकल्पिक)</label>
+            <input id="setGeminiKey" type="password" placeholder="AQ... or AIza..." />
+            <label for="setGroqKey">Groq API Key (Optional)</label>
             <input id="setGroqKey" type="password" placeholder="gsk_..." />
           </div>
         </div>
+        <label for="setPersonalPrompt">Owner Profile &amp; Custom Prompt (Who you are, what you do, how the bot should talk)</label>
+        <textarea id="setPersonalPrompt" style="min-height:80px;" placeholder="Describe yourself, your work/business, hobbies, and how the bot should represent you..."></textarea>
         <div class="row-actions">
-          <button type="submit">सेटिंग्स सेव करें</button>
+          <button type="submit">Save Settings</button>
         </div>
         <div class="msg" id="settingsMsg"></div>
       </form>
@@ -352,13 +355,13 @@
     <section class="two-col">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
-          <h2 style="margin:0; border:none; padding:0;">चैट कॉन्टैक्ट्स</h2>
-          <button type="button" class="outline" id="refreshBtn" style="padding:6px 12px; font-size:12px;">रिफ्रेश</button>
+          <h2 style="margin:0; border:none; padding:0;">Chat Contacts</h2>
+          <button type="button" class="outline" id="refreshBtn" style="padding:6px 12px; font-size:12px;">Refresh</button>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>नाम</th><th>नंबर / ID</th><th>आख़िरी मैसेज</th></tr>
+              <tr><th>Name</th><th>Number / ID</th><th>Last Activity</th></tr>
             </thead>
             <tbody id="customersTableBody"></tbody>
           </table>
@@ -366,11 +369,11 @@
       </div>
 
       <div class="card">
-        <h2>रीसेंट लॉग्स</h2>
+        <h2>Recent Logs</h2>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>समय</th><th>प्रकार</th><th>विवरण</th></tr>
+              <tr><th>Time</th><th>Type</th><th>Details</th></tr>
             </thead>
             <tbody id="logsTableBody"></tbody>
           </table>
@@ -439,6 +442,14 @@
             ? "Scan QR Code"
             : wa.status;
 
+        const cloudPill = document.getElementById("cloudPill");
+        if (cloudPill) {
+          cloudPill.className = `status-pill ${statusRes.cloudPersistenceEnabled ? "ready" : "qr"}`;
+          cloudPill.textContent = statusRes.cloudPersistenceEnabled
+            ? "☁️ Permanent Login"
+            : "⚠️ Temp Storage";
+        }
+
         const botEnabled = statusRes.autoReplyEnabled !== false;
         const botPill = document.getElementById("headerBotStatusPill");
         botPill.className = `status-pill ${botEnabled ? "ready" : "error"}`;
@@ -455,7 +466,7 @@
         const qrBox = document.getElementById("qrBox");
         if (wa.status === "ready") {
           if (lastRenderedStatus !== "ready") {
-            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp कनेक्ट है (${esc(wa.connectedPhone)})</div><p style="font-size:12px; color:var(--muted); margin:6px 0 0;">पर्सनल ऑटो-रिप्लाई मोड सक्रिय है</p>`;
+            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp Connected (${esc(wa.connectedPhone)})</div><p style="font-size:12px; color:var(--muted); margin:6px 0 0;">Personal Auto-Reply mode is active</p>`;
           }
           document.getElementById("pairingBox").style.display = "none";
           document.getElementById("connectedActionsRow").style.display = "flex";
@@ -465,15 +476,15 @@
           document.getElementById("connectedActionsRow").style.display = "none";
           if (wa.status === "authenticated") {
             if (lastRenderedStatus !== "authenticated") {
-              qrBox.innerHTML = `<div style="color:var(--yellow-hover); font-weight:700;">QR स्कैन हो गया—कनेक्ट हो रहा है...</div>`;
+              qrBox.innerHTML = `<div style="color:var(--yellow-hover); font-weight:700;">QR scanned — connecting...</div>`;
             }
           } else if (wa.qrDataUrl) {
             if (lastRenderedQr !== wa.qrDataUrl) {
-              qrBox.innerHTML = `<img src="${wa.qrDataUrl}" alt="WhatsApp Login QR" /><p style="font-size:12px; color:var(--muted); margin:10px 0 0;">WhatsApp → Linked Devices → Link a Device से स्कैन करें</p>`;
+              qrBox.innerHTML = `<img src="${wa.qrDataUrl}" alt="WhatsApp Login QR" /><p style="font-size:12px; color:var(--muted); margin:10px 0 0;">Scan with WhatsApp → Linked Devices → Link a Device</p>`;
               lastRenderedQr = wa.qrDataUrl;
             }
           } else if (lastRenderedStatus !== wa.status) {
-            qrBox.innerHTML = `<p style="font-size:13px; color:var(--muted);">स्टेटस: ${esc(wa.status)}${wa.lastError ? " — " + esc(wa.lastError) : ""}</p>`;
+            qrBox.innerHTML = `<p style="font-size:13px; color:var(--muted);">Status: ${esc(wa.status)}${wa.lastError ? " — " + esc(wa.lastError) : ""}</p>`;
             lastRenderedQr = null;
           }
         }
@@ -481,7 +492,7 @@
 
         if (wa.pairingCode) {
           document.getElementById("pairingCodeResult").textContent =
-            `कोड: ${wa.pairingCode} (Linked Devices → Link with phone number instead)`;
+            `Code: ${wa.pairingCode} (Linked Devices → Link with phone number instead)`;
         }
 
         const tbody = document.getElementById("customersTableBody");
@@ -489,7 +500,7 @@
           ? custRes.customers
               .map((c) => `<tr><td>${esc(c.name)}</td><td>+${esc(c.phone)}</td><td>${esc(fmtDate(c.lastVisitAt))}</td></tr>`)
               .join("")
-          : '<tr><td colspan="3" style="color:var(--muted);">अभी कोई चैट कॉन्टैक्ट सेव नहीं है।</td></tr>';
+          : '<tr><td colspan="3" style="color:var(--muted);">No chat contacts saved yet.</td></tr>';
 
         const logsBody = document.getElementById("logsTableBody");
         logsBody.innerHTML = logsRes.logs
@@ -524,13 +535,13 @@
     document.getElementById("getPairingCodeBtn").addEventListener("click", async () => {
       const out = document.getElementById("pairingCodeResult");
       const phone = document.getElementById("pairingPhoneInput").value;
-      out.textContent = "कोड बन रहा है...";
+      out.textContent = "Generating code...";
       try {
         const res = await api("/api/whatsapp/pairing-code", {
           method: "POST",
           body: JSON.stringify({ phone })
         });
-        out.textContent = `कोड: ${res.code} (Linked Devices → Link with phone number instead)`;
+        out.textContent = `Code: ${res.code} (Linked Devices → Link with phone number instead)`;
       } catch (err) {
         out.textContent = err.message;
       }
@@ -566,6 +577,7 @@
       document.getElementById("setAiProvider").value = settings.aiProvider || "gemini";
       document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
       document.getElementById("setGroqKey").value = settings.groqApiKey || "";
+      document.getElementById("setPersonalPrompt").value = settings.personalSystemPrompt || "";
     }
 
     document.getElementById("chatTestBtn").addEventListener("click", async () => {
@@ -573,7 +585,7 @@
       const text = document.getElementById("chatTestInput").value.trim();
       const name = document.getElementById("chatTestName").value.trim() || "Rahul";
       if (!text) return;
-      out.textContent = "प्रोसेस हो रहा है...";
+      out.textContent = "Processing...";
       try {
         const res = await api("/api/chat/test", {
           method: "POST",
@@ -595,7 +607,8 @@
           ownerName: document.getElementById("setOwnerName").value.trim() || "Prashant",
           aiProvider: document.getElementById("setAiProvider").value,
           geminiApiKey: document.getElementById("setGeminiKey").value,
-          groqApiKey: document.getElementById("setGroqKey").value
+          groqApiKey: document.getElementById("setGroqKey").value,
+          personalSystemPrompt: document.getElementById("setPersonalPrompt").value.trim()
         };
         const newPass = document.getElementById("setDashboardPassword").value.trim();
         if (newPass) payload.dashboardPassword = newPass;
@@ -607,8 +620,8 @@
         document.getElementById("setDashboardPassword").value = "";
         msg.className = "msg ok";
         msg.textContent = newPass
-          ? "सेटिंग्स और नया वेबसाइट पासवर्ड सेव हो गया!"
-          : "पर्सनल सेटिंग्स सेव हो गईं!";
+          ? "Settings and new dashboard password saved!"
+          : "Personal settings saved!";
         loadDashboard();
       } catch (err) {
         msg.className = "msg err";
