@@ -16,6 +16,7 @@ const { getMenuSummary } = require("./menuLoader");
 const { generateHumanReply } = require("./aiResponder");
 const whatsapp = require("./whatsappClient");
 const botManager = require("./botManager");
+const { setupAuthRoutes, refreshAuthCookie } = require("./authMiddleware");
 const {
   processDueReviews,
   broadcastOfferToAll,
@@ -25,8 +26,10 @@ const {
 
 const app = express();
 app.use(express.json());
+const publicDir = path.join(__dirname, "..", "public");
+setupAuthRoutes(app, publicDir, { allowPublicCheckin: false });
 app.use(
-  express.static(path.join(__dirname, "..", "public"), {
+  express.static(publicDir, {
     etag: false,
     lastModified: false,
     setHeaders: (res) => {
@@ -241,7 +244,8 @@ app.get("/api/settings", (_req, res) => {
     settings: {
       ...settings,
       geminiApiKey: settings.geminiApiKey ? "***configured***" : "",
-      groqApiKey: settings.groqApiKey ? "***configured***" : ""
+      groqApiKey: settings.groqApiKey ? "***configured***" : "",
+      dashboardPassword: "***configured***"
     }
   });
 });
@@ -250,9 +254,26 @@ app.post("/api/settings", (req, res) => {
   const body = { ...(req.body || {}) };
   if (body.geminiApiKey === "***configured***") delete body.geminiApiKey;
   if (body.groqApiKey === "***configured***") delete body.groqApiKey;
+  const newPass = typeof body.dashboardPassword === "string" ? body.dashboardPassword.trim() : "";
+  if (!newPass || newPass === "***configured***") {
+    delete body.dashboardPassword;
+  } else {
+    body.dashboardPassword = newPass;
+  }
   const updated = updateSettings(body);
+  if (body.dashboardPassword) {
+    refreshAuthCookie(req, res);
+  }
   addLog("settings", "Automation settings updated");
-  res.json({ ok: true, settings: updated });
+  res.json({
+    ok: true,
+    settings: {
+      ...updated,
+      geminiApiKey: updated.geminiApiKey ? "***configured***" : "",
+      groqApiKey: updated.groqApiKey ? "***configured***" : "",
+      dashboardPassword: "***configured***"
+    }
+  });
 });
 
 app.get("/api/checkin-qr", async (req, res) => {
