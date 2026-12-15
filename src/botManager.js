@@ -5,6 +5,7 @@ const QRCode = require("qrcode");
 const { DATA_DIR } = require("./config");
 const { normalizePhone, addLog } = require("./store");
 const { generateHumanReply } = require("./aiResponder");
+const cloudStore = require("./cloudStore");
 
 const BOTS_FILE = path.join(DATA_DIR, "bots.json");
 const BOT_CONVERSATIONS_FILE = path.join(DATA_DIR, "bot-conversations.json");
@@ -34,6 +35,7 @@ function writeJson(filePath, data) {
   const tmpPath = `${filePath}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf8");
   fs.renameSync(tmpPath, filePath);
+  cloudStore.saveDataJson(path.basename(filePath), data);
 }
 
 function wait(ms) {
@@ -122,10 +124,49 @@ class MultiBotManager {
         pairingCode: null,
         connectedPhone: null,
         lastError: null,
-        repliedMessageIds: new Set()
+        repliedMessageIds: new Set(),
+        savedContacts: new Map(),
+        inFlightPhones: new Set(),
+        recentHandledKeys: new Map(),
+        recentOutgoingTexts: new Set()
       });
     }
     return this.runtimes.get(id);
+  }
+
+  recordBotContacts(rt, list = []) {
+    if (!rt?.savedContacts) return;
+    for (const c of list || []) {
+      const savedName = String(c?.name || "").trim();
+      if (!savedName) continue;
+      const keys = [c.id, c.lid, c.phoneNumber].filter(Boolean);
+      for (const k of keys) {
+        const str = String(k).trim();
+        rt.savedContacts.set(str, savedName);
+        const digits = str.replace(/@.*/, "");
+        if (digits) {
+          rt.savedContacts.set(digits, savedName);
+          const norm = normalizePhone(digits);
+          if (norm) rt.savedContacts.set(norm, savedName);
+        }
+      }
+    }
+  }
+
+  resolveBotContactName(rt, msg, phone, remoteJid) {
+    const candidates = [
+      remoteJid,
+      msg?.key?.remoteJidAlt,
+      String(remoteJid || "").replace(/@.*/, ""),
+      String(msg?.key?.remoteJidAlt || "").replace(/@.*/, ""),
+      phone,
+      normalizePhone(phone)
+    ].filter(Boolean);
+    for (const key of candidates) {
+      const hit = rt?.savedContacts?.get(String(key));
+      if (hit) return hit;
+    }
+    return msg?.pushName || "Friend";
   }
 
   listBotsWithStatus() {
@@ -145,9 +186,19 @@ class MultiBotManager {
     });
   }
 
-  createBot({ ownerName, businessType, purpose, languagePreference = "auto" }) {
+  createBot({
+    ownerName,
+    businessType,
+    purpose,
+    customerBehavior = "",
+    languagePreference = "auto",
+    googleLink = "",
+    reviewLink = "",
+    menuFileName = "",
+    menuContent = ""
+  }) {
     const cleanName = String(ownerName || "").trim();
-    if (!cleanName) throw new Error("नाम डालना ज़रूरी है।");
+    if (!cleanName) throw new Error("Owner name is required.");
 
     const bots = this.loadBots();
     const bot = {
@@ -155,7 +206,12 @@ class MultiBotManager {
       ownerName: cleanName,
       businessType: String(businessType || "Personal / Business").trim(),
       purpose: String(purpose || "").trim(),
+      customerBehavior: String(customerBehavior || "").trim().slice(0, 4000),
       languagePreference: languagePreference || "auto",
+      googleLink: String(googleLink || "").trim().slice(0, 500),
+      reviewLink: String(reviewLink || "").trim().slice(0, 500),
+      menuFileName: String(menuFileName || "").trim().slice(0, 160),
+      menuContent: String(menuContent || "").trim().slice(0, 250000),
       autoReplyEnabled: true,
       createdAt: new Date().toISOString()
     };
@@ -207,18 +263,20 @@ class MultiBotManager {
   }
 
   async _initSocket(id, rt) {
+    const baileys = await loadBaileys();
     const {
       default: makeWASocket,
-      useMultiFileAuthState,
       DisconnectReason,
       fetchLatestBaileysVersion,
       Browsers
-    } = await loadBaileys();
+    } = baileys;
 
     const authDir = path.join(AUTH_DATA_PATH, `baileys-${id}`);
-    fs.mkdirSync(authDir, { recursive: true });
-
-    const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    const { state, saveCreds } = await cloudStore.useCloudOrFileAuthState(
+      authDir,
+      `bot-${id}`,
+      baileys
+    );
     const { version } = await fetchLatestBaileysVersion().catch(() => ({
       version: [2, 3000, 1027934701]
     }));
@@ -252,6 +310,14 @@ class MultiBotManager {
     rt.connecting = false;
 
     sock.ev.on("creds.update", saveCreds);
+
+    sock.ev.on("messaging-history.set", ({ contacts }) => {
+      if (Array.isArray(contacts) && contacts.length) {
+        this.recordBotContacts(rt, contacts);
+      }
+    });
+    sock.ev.on("contacts.upsert", (contacts) => this.recordBotContacts(rt, contacts));
+    sock.ev.on("contacts.update", (updates) => this.recordBotContacts(rt, updates));
 
     sock.ev.on("connection.update", async (update) => {
       if (rt.client !== sock || rt.stopping) return;
@@ -294,8 +360,9 @@ class MultiBotManager {
           rt.connectedPhone = null;
           rt.qrDataUrl = null;
           rt.pairingCode = null;
-          rt.lastError = "WhatsApp logged out — Logout / नया QR दबाएं";
+          rt.lastError = "WhatsApp logged out — click Logout / New QR";
           removeDirSafe(authDir);
+          await cloudStore.clearCloudAuth(`bot-${id}`);
           return;
         }
 
@@ -350,27 +417,43 @@ class MultiBotManager {
 
           const rawPhone = String(msg.key?.remoteJidAlt || remoteJid).replace(/@.*/, "");
           const phone = normalizePhone(rawPhone) || rawPhone;
-          const senderName = msg.pushName || "Friend";
 
-          const history = this.getBotHistory(id, phone, 8);
-          this.appendBotHistory(id, phone, "user", body);
+          const dedupeKey = `${phone}::${body.toLowerCase()}`;
+          const prevAt = rt.recentHandledKeys.get(dedupeKey) || 0;
+          if (Date.now() - prevAt < 6000) continue;
+          if (rt.recentOutgoingTexts.has(body)) continue;
+          if (rt.inFlightPhones.has(phone)) continue;
 
-          await sock.sendPresenceUpdate("composing", remoteJid).catch(() => {});
+          rt.recentHandledKeys.set(dedupeKey, Date.now());
+          rt.inFlightPhones.add(phone);
+          try {
+            const senderName = this.resolveBotContactName(rt, msg, phone, remoteJid);
 
-          const { reply, engine } = await generateHumanReply({
-            phone,
-            customerName: senderName,
-            userMessage: body,
-            customBot: latestBot,
-            historyOverride: history
-          });
+            const history = this.getBotHistory(id, phone, 8);
+            this.appendBotHistory(id, phone, "user", body);
 
-          await wait(700 + Math.floor(Math.random() * 800));
-          await sock.sendMessage(remoteJid, { text: reply });
-          await sock.sendPresenceUpdate("paused", remoteJid).catch(() => {});
+            await sock.sendPresenceUpdate("composing", remoteJid).catch(() => {});
 
-          this.appendBotHistory(id, phone, "assistant", reply);
-          addLog("multibot", `[${latestBot.ownerName}] Replied to ${senderName} via ${engine}`);
+            const { reply, engine } = await generateHumanReply({
+              phone,
+              customerName: senderName,
+              userMessage: body,
+              customBot: latestBot,
+              historyOverride: history
+            });
+
+            rt.recentOutgoingTexts.add(reply);
+            setTimeout(() => rt.recentOutgoingTexts.delete(reply), 15000);
+
+            await wait(700 + Math.floor(Math.random() * 800));
+            await sock.sendMessage(remoteJid, { text: reply });
+            await sock.sendPresenceUpdate("paused", remoteJid).catch(() => {});
+
+            this.appendBotHistory(id, phone, "assistant", reply);
+            addLog("multibot", `[${latestBot.ownerName}] Replied to ${senderName} via ${engine}`);
+          } finally {
+            rt.inFlightPhones.delete(phone);
+          }
         } catch (err) {
           console.error(`[Bot ${id} message error]`, err.message);
         }
@@ -415,6 +498,7 @@ class MultiBotManager {
     if (clearSession) {
       removeDirSafe(path.join(AUTH_DATA_PATH, `baileys-${id}`));
       removeDirSafe(path.join(AUTH_DATA_PATH, `session-${id}`));
+      await cloudStore.clearCloudAuth(`bot-${id}`);
     }
   }
 
@@ -425,14 +509,14 @@ class MultiBotManager {
 
   async requestPairingCode(id, rawPhone) {
     const phone = normalizePhone(rawPhone);
-    if (!phone || phone.length < 10) throw new Error("सही 10 अंकों का नंबर डालें।");
+    if (!phone || phone.length < 10) throw new Error("Please enter a valid 10-digit number.");
 
     const rt = this.getRuntime(id);
     if (!rt.client) {
-      throw new Error("बॉट अभी कनेक्ट हो रहा है—3 सेकंड बाद फिर प्रयास करें।");
+      throw new Error("Bot is connecting — please try again in 3 seconds.");
     }
     if (rt.client.authState?.creds?.registered) {
-      throw new Error("यह बॉट पहले से WhatsApp से जुड़ा है।");
+      throw new Error("This bot is already connected to WhatsApp.");
     }
 
     const code = await rt.client.requestPairingCode(phone);
@@ -449,10 +533,12 @@ class MultiBotManager {
     addLog("multibot", `Deleted bot ${id}`);
   }
 
-  startPreviouslyAuthenticatedBots() {
+  async startPreviouslyAuthenticatedBots() {
     for (const bot of this.loadBots()) {
       const credsFile = path.join(AUTH_DATA_PATH, `baileys-${bot.id}`, "creds.json");
-      if (fs.existsSync(credsFile)) {
+      const hasLocal = fs.existsSync(credsFile);
+      const hasCloud = !hasLocal && (await cloudStore.hasAuthSession(`bot-${bot.id}`));
+      if (hasLocal || hasCloud) {
         this.startBot(bot.id);
       }
     }
