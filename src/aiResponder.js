@@ -29,29 +29,82 @@ function cleanShortReply(raw) {
   return out || text;
 }
 
-function buildCustomBotPrompt(bot, customerName) {
+function extractCustomMenuContext(menuContent, userMessage) {
+  const raw = String(menuContent || "").trim();
+  if (!raw) return "";
+  if (raw.length <= 3500) {
+    return raw;
+  }
+
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 1);
+  const q = String(userMessage || "").toLowerCase().trim();
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+
+  if (!tokens.length) {
+    return `${lines.slice(0, 28).join("\n")}\n...(total ${lines.length} lines uploaded)`;
+  }
+
+  const scored = [];
+  for (const line of lines) {
+    const low = line.toLowerCase();
+    let score = 0;
+    if (low.includes(q)) score += 10;
+    for (const t of tokens) {
+      if (low.includes(t)) score += 3;
+    }
+    if (score > 0) scored.push({ line, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const top = scored.slice(0, 20).map((s) => s.line);
+  if (top.length > 0) {
+    return top.join("\n");
+  }
+  return `${lines.slice(0, 22).join("\n")}\n...(total ${lines.length} lines uploaded)`;
+}
+
+function buildCustomBotPrompt(bot, customerName, userMessage = "") {
   const langRule =
     bot.languagePreference === "english"
       ? "Default to clear English, and reply in Hindi/Hinglish only if the sender writes in Hindi/Hinglish."
       : "Match the sender's language and script: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.";
 
+  const optionalSections = [];
+  if (bot.googleLink) {
+    optionalSections.push(`Google Link (Maps/Website): ${bot.googleLink}`);
+  }
+  if (bot.reviewLink) {
+    optionalSections.push(`Google Review Link: ${bot.reviewLink}`);
+  }
+  const menuSnippet = extractCustomMenuContext(bot.menuContent, userMessage);
+  if (menuSnippet) {
+    optionalSections.push(
+      `Uploaded Menu / Business File (${bot.menuFileName || "Details"}):\n${menuSnippet}`
+    );
+  }
+
   return [
     `You are the primary WhatsApp responder for "${bot.ownerName}" (${bot.businessType || "Personal / Business"}).`,
     `Context & Details:\n${bot.purpose || "Reply helpfully and concisely."}`,
+    ...optionalSections,
     `Saved Contact Name of Sender: ${customerName || "Friend"}`,
     `Strict Rules:`,
     `1. Keep replies VERY SHORT and meaningful: maximum 1-2 short sentences (under 30 words total). No filler, no rambling.`,
-    `2. Address the sender naturally using their Saved Contact Name if meaningful (e.g., Mummy, Papa, Bhai, Didi, or their name) in a warm, respectful tone.`,
-    `3. NEVER repeat the same sentence, greeting, or point twice.`,
-    `4. Answer every question directly yourself. NEVER say "${bot.ownerName} will reply", "iska answer ${bot.ownerName} dega", "owner will tell you", or defer to anyone else.`,
-    `5. ${langRule}`,
-    `6. Never mention unrelated businesses or restaurants unless stated in Details above.`
+    `2. Identity: ONLY if the sender explicitly asks "who are you?" / "tum kaun ho?", say you are ${bot.ownerName}'s assistant. NEVER say "Main ${bot.ownerName} ka assistant hoon" unless directly asked.`,
+    `3. Address the sender naturally using their Saved Contact Name if meaningful (e.g., Mummy, Papa, Bhai, Didi, or their name) in a warm, respectful tone.`,
+    `4. NEVER repeat the same sentence, greeting, or point twice.`,
+    `5. Answer every question directly yourself. NEVER say "${bot.ownerName} will reply", "iska answer ${bot.ownerName} dega", "owner will tell you", or defer to anyone else.`,
+    `6. If an Uploaded Menu / Business File is provided above, quote items and prices directly from it. If asked for location/website/review, share the exact Google Link / Review Link provided above.`,
+    `7. ${langRule}`,
+    `8. Never mention unrelated businesses or restaurants unless stated in Details or Uploaded Menu above.`
   ].join("\n\n");
 }
 
 function buildSystemPrompt(customerName, userMessage, customBot = null) {
   if (customBot) {
-    return buildCustomBotPrompt(customBot, customerName);
+    return buildCustomBotPrompt(customBot, customerName, userMessage);
   }
   const settings = getSettings();
 
