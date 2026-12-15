@@ -13,6 +13,7 @@ const {
   addLog
 } = require("./store");
 const { generateHumanReply } = require("./aiResponder");
+const cloudStore = require("./cloudStore");
 
 const AUTH_DATA_PATH = path.join(__dirname, "..", ".wwebjs_auth");
 const MAIN_AUTH_DIR = path.join(AUTH_DATA_PATH, "baileys-main");
@@ -93,6 +94,48 @@ class WhatsAppService {
     this.pendingBotSends = new Set();
     this.repliedMessageIds = new Set();
     this.recentUnreplied = new Map();
+    this.savedContacts = new Map();
+    this.inFlightPhones = new Set();
+    this.recentHandledKeys = new Map();
+    this.recentOutgoingTexts = new Set();
+  }
+
+  recordContacts(list = []) {
+    for (const c of list || []) {
+      const savedName = String(c?.name || "").trim();
+      if (!savedName) continue;
+      const keys = [c.id, c.lid, c.phoneNumber].filter(Boolean);
+      for (const k of keys) {
+        const str = String(k).trim();
+        this.savedContacts.set(str, savedName);
+        const digits = str.replace(/@.*/, "");
+        if (digits) {
+          this.savedContacts.set(digits, savedName);
+          const norm = normalizePhone(digits);
+          if (norm) this.savedContacts.set(norm, savedName);
+        }
+      }
+    }
+  }
+
+  resolveContactName(msg, phone, remoteJid) {
+    const candidates = [
+      remoteJid,
+      msg?.key?.remoteJidAlt,
+      String(remoteJid || "").replace(/@.*/, ""),
+      String(msg?.key?.remoteJidAlt || "").replace(/@.*/, ""),
+      phone,
+      normalizePhone(phone)
+    ].filter(Boolean);
+    for (const key of candidates) {
+      const hit = this.savedContacts.get(String(key));
+      if (hit) return { name: hit, isSaved: true };
+    }
+    const existing = findCustomer(phone);
+    if (existing?.name && existing.name !== "Guest") {
+      return { name: existing.name, isSaved: false };
+    }
+    return { name: msg?.pushName || "Guest", isSaved: false };
   }
 
   getStatus() {
@@ -138,16 +181,19 @@ class WhatsAppService {
   }
 
   async _initSocket() {
+    const baileys = await loadBaileys();
     const {
       default: makeWASocket,
-      useMultiFileAuthState,
       DisconnectReason,
       fetchLatestBaileysVersion,
       Browsers
-    } = await loadBaileys();
+    } = baileys;
 
-    fs.mkdirSync(MAIN_AUTH_DIR, { recursive: true });
-    const { state, saveCreds } = await useMultiFileAuthState(MAIN_AUTH_DIR);
+    const { state, saveCreds } = await cloudStore.useCloudOrFileAuthState(
+      MAIN_AUTH_DIR,
+      "main",
+      baileys
+    );
     const { version } = await fetchLatestBaileysVersion().catch(() => ({
       version: [2, 3000, 1027934701]
     }));
@@ -181,6 +227,14 @@ class WhatsAppService {
     this.connecting = false;
 
     sock.ev.on("creds.update", saveCreds);
+
+    sock.ev.on("messaging-history.set", ({ contacts }) => {
+      if (Array.isArray(contacts) && contacts.length) {
+        this.recordContacts(contacts);
+      }
+    });
+    sock.ev.on("contacts.upsert", (contacts) => this.recordContacts(contacts));
+    sock.ev.on("contacts.update", (updates) => this.recordContacts(updates));
 
     sock.ev.on("connection.update", async (update) => {
       if (this.client !== sock || this.stopping) return;
@@ -233,6 +287,7 @@ class WhatsAppService {
           this.lastError = "WhatsApp logged out — scan QR again";
           addLog("whatsapp", "WhatsApp disconnected: LOGOUT");
           removeDirSafe(MAIN_AUTH_DIR);
+          await cloudStore.clearCloudAuth("main");
           return;
         }
 
@@ -303,6 +358,7 @@ class WhatsAppService {
       if (clearSession) {
         removeDirSafe(MAIN_AUTH_DIR);
         removeDirSafe(path.join(AUTH_DATA_PATH, "session"));
+        await cloudStore.clearCloudAuth("main");
         addLog("whatsapp", "Cleared saved WhatsApp session");
       }
 
@@ -316,13 +372,13 @@ class WhatsAppService {
   async requestPairingCode(rawPhone) {
     const phone = normalizePhone(rawPhone);
     if (!phone || phone.length < 10) {
-      throw new Error("कृपया सही 10 अंकों का WhatsApp नंबर डालें।");
+      throw new Error("Please enter a valid 10-digit WhatsApp number.");
     }
     if (!this.client) {
-      throw new Error("WhatsApp कनेक्ट हो रहा है—3 सेकंड बाद फिर प्रयास करें।");
+      throw new Error("WhatsApp is connecting — please try again in 3 seconds.");
     }
     if (this.status === "ready" || this.client.authState?.creds?.registered) {
-      throw new Error("WhatsApp पहले से कनेक्ट है।");
+      throw new Error("WhatsApp is already connected.");
     }
     const code = await this.client.requestPairingCode(phone);
     const formatted = code && code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
@@ -355,10 +411,35 @@ class WhatsAppService {
 
     const rawNumber = String(msg.key?.remoteJidAlt || remoteJid).replace(/@.*/, "");
     const phone = normalizePhone(rawNumber) || rawNumber;
-    const displayName = msg.pushName || "Guest";
+    const resolved = this.resolveContactName(msg, phone, remoteJid);
+    const displayName = resolved.name;
     const msgId = msg.key?.id;
 
     if (msgId && this.repliedMessageIds.has(msgId)) return;
+    if (msgId) {
+      this.repliedMessageIds.add(msgId);
+      if (this.repliedMessageIds.size > 500) {
+        const first = this.repliedMessageIds.values().next().value;
+        this.repliedMessageIds.delete(first);
+      }
+    }
+
+    const dedupeKey = `${phone}::${body.toLowerCase()}`;
+    const prevAt = this.recentHandledKeys.get(dedupeKey) || 0;
+    if (body && Date.now() - prevAt < 6000) return;
+    if (body && this.recentOutgoingTexts.has(body)) return;
+    if (this.inFlightPhones.has(phone)) return;
+
+    if (body) this.recentHandledKeys.set(dedupeKey, Date.now());
+    this.inFlightPhones.add(phone);
+    try {
+      await this._processIncomingMessageBody({ msg, remoteJid, body, phone, resolved, displayName, msgId });
+    } finally {
+      this.inFlightPhones.delete(phone);
+    }
+  }
+
+  async _processIncomingMessageBody({ msg, remoteJid, body, phone, resolved, displayName, msgId }) {
 
     if (!body) {
       if (hasAnyMedia(msg.message)) {
@@ -394,12 +475,15 @@ class WhatsAppService {
       return;
     }
 
-    const customer = upsertCustomer({
+    let customer = upsertCustomer({
       phone,
       chatId: remoteJid,
       name: displayName,
       source: "whatsapp"
     });
+    if (resolved.isSaved && customer.name !== displayName) {
+      customer = updateCustomerFields(phone, { name: displayName }) || customer;
+    }
     appendConversation(phone, "user", body);
 
     this.recentUnreplied.set(phone, {
@@ -527,6 +611,8 @@ class WhatsAppService {
     const targetJid = normalizeJid(chatId);
     const sendKey = `${targetJid}::${text}`;
     this.pendingBotSends.add(sendKey);
+    this.recentOutgoingTexts.add(text);
+    setTimeout(() => this.recentOutgoingTexts.delete(text), 15000);
     try {
       return await this.client.sendMessage(targetJid, { text });
     } finally {
