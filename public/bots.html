@@ -3,152 +3,237 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Create Your Own WhatsApp Bot — Multi-User Builder</title>
+  <title>Multi-User WhatsApp Bot Studio</title>
   <style>
     :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --brand: #2563eb;
+      --bg: #0b0c0e;
+      --surface: #14161b;
+      --surface-2: #1b1e25;
+      --border: #272b36;
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --yellow: #eab308;
+      --yellow-hover: #facc15;
+      --yellow-soft: rgba(234, 179, 8, 0.14);
       --green: #16a34a;
       --red: #dc2626;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
-    header {
-      background: linear-gradient(135deg, #0f172a, #1e293b);
-      color: #fff;
-      padding: 20px 24px;
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
     }
-    header h1 { margin: 0; font-size: 20px; }
-    header p { margin: 4px 0 0; color: #cbd5e1; font-size: 13px; }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .nav-tab {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--muted);
+    }
+    .nav-tab.active {
+      background: var(--yellow);
+      color: #0b0c0e;
+    }
+    .nav-tab:not(.active):hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
     .container {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 24px auto;
-      padding: 0 16px 48px;
+      padding: 0 18px 48px;
       display: grid;
       gap: 20px;
     }
     .card {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 10px;
       padding: 20px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .bots-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-      gap: 18px;
+      gap: 16px;
     }
-    h2 { margin: 0 0 10px; font-size: 18px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #d4d4d8;
+      margin: 10px 0 5px;
+    }
     input, textarea, select {
       width: 100%;
       padding: 9px 11px;
+      background: var(--surface-2);
+      color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      font: inherit;
-      font-size: 14px;
-    }
-    textarea { min-height: 82px; resize: vertical; }
-    button {
-      border: none;
-      border-radius: 8px;
-      padding: 9px 14px;
+      border-radius: 7px;
       font: inherit;
       font-size: 13px;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--yellow);
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
-      background: var(--brand);
-      color: #fff;
+      background: var(--yellow);
+      color: #0b0c0e;
     }
-    button:hover { opacity: 0.92; }
-    button.outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: var(--red); }
-    button.success { background: var(--green); }
+    button:hover { background: var(--yellow-hover); }
+    button.outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.outline:hover { background: var(--surface-2); }
+    button.danger { background: var(--red); color: #fff; }
+    button.danger:hover { background: #b91c1c; }
+    button.success { background: var(--green); color: #fff; }
+    button.success:hover { background: #15803d; }
+
     .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .pill {
       display: inline-block;
       padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
+      border-radius: 6px;
+      font-size: 11px;
       font-weight: 700;
-      background: #e2e8f0;
-      color: #0f172a;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
     }
-    .pill.ready { background: #dcfce7; color: #166534; }
-    .pill.qr { background: #ffedd5; color: #9a3412; }
-    .pill.error { background: #fee2e2; color: #991b1b; }
+    .pill.ready { background: rgba(22, 163, 74, 0.18); border-color: #16a34a; color: #4ade80; }
+    .pill.qr { background: var(--yellow-soft); border-color: var(--yellow); color: var(--yellow-hover); }
+    .pill.error { background: rgba(220, 38, 38, 0.18); border-color: #dc2626; color: #fca5a5; }
     .qr-box {
       margin-top: 12px;
       border: 1px dashed var(--border);
-      border-radius: 10px;
+      border-radius: 8px;
       padding: 12px;
       text-align: center;
-      background: #f8fafc;
-      min-height: 150px;
+      min-height: 170px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      background: var(--bg);
     }
-    .qr-box img { max-width: 220px; border-radius: 8px; background: #fff; padding: 6px; }
-    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; color: var(--green); }
-    .msg.err { color: var(--red); }
+    .qr-box img {
+      max-width: 210px;
+      border-radius: 8px;
+      background: #fff;
+      padding: 10px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .msg { font-size: 13px; margin-top: 8px; color: #4ade80; min-height: 18px; }
+    .msg.err { color: #f87171; }
     .test-out {
       margin-top: 8px;
-      padding: 8px 10px;
-      background: #f1f5f9;
-      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px;
       font-size: 13px;
       white-space: pre-wrap;
+      color: #e4e4e7;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>🤖 Multi-User WhatsApp Bot Builder</h1>
-      <p>अपना नाम व काम बताएं, अपना अलग QR स्कैन करें और तुरंत अपना अलग WhatsApp AI बॉट पाएं</p>
+  <header class="topbar">
+    <div class="brand-group">
+      <div>
+        <h1 class="brand-title">Multi-User WhatsApp Bot Studio</h1>
+        <p class="brand-sub">अपना नाम व काम की जानकारी दें, QR स्कैन करें और अलग WhatsApp बॉट चलाएं</p>
+      </div>
+      <nav class="nav-tabs" aria-label="Workspace navigation">
+        <a href="/" class="nav-tab">Personal Desk</a>
+        <a href="/bots" class="nav-tab active">Multi-User Bots</a>
+      </nav>
     </div>
-    <a href="/" style="background:#334155; color:#fff; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:700; text-decoration:none;">← मेरे पर्सनल बॉट पर वापस जाएं</a>
+    <div>
+      <button type="button" id="lockSiteBtn" class="outline">🔒 Lock</button>
+    </div>
   </header>
 
   <main class="container">
-    <section class="card">
-      <h2>नया WhatsApp बॉट बनाएं (अपना अलग स्कैनर पाएं)</h2>
+    <section class="card" style="border-top: 3px solid var(--yellow);">
+      <h2>नया यूज़र WhatsApp बॉट बनाएं</h2>
       <form id="createBotForm">
-        <div class="bots-grid">
+        <div class="two-col">
           <div>
-            <label for="botOwnerName">आपका नाम</label>
-            <input id="botOwnerName" type="text" placeholder="जैसे: अमन वर्मा" required />
-            <label for="botBusinessType">आप क्या करते हैं? (काम / बिज़नेस)</label>
-            <input id="botBusinessType" type="text" placeholder="जैसे: Hair Salon, Coaching Center, Mobile Shop, Personal" required />
-            <label for="botLanguage">बॉट की भाषा</label>
+            <label for="botOwnerName">आपका नाम *</label>
+            <input id="botOwnerName" type="text" placeholder="जैसे: Amit Verma" required />
+            <label for="botBusinessType">काम / बिज़नेस टाइप *</label>
+            <input id="botBusinessType" type="text" placeholder="जैसे: Mobile Shop, Salon, Clinic, Personal" required />
+            <label for="botLanguage">भाषा पसंद</label>
             <select id="botLanguage">
-              <option value="auto">Auto (Hinglish / हिंदी / English — ग्राहक के हिसाब से)</option>
+              <option value="auto">Auto (Hinglish + हिंदी + English)</option>
               <option value="english">English Default (हिंदी पूछने पर हिंदी)</option>
             </select>
           </div>
           <div>
-            <label for="botPurpose">आपको किस चीज़ के लिए बॉट चाहिए व ज़रूरी जानकारी</label>
-            <textarea id="botPurpose" placeholder="जैसे: दुकान सुबह 10 से रात 9 तक खुलती है, पता मेन रोड है। हेयरकट ₹150, फेशियल ₹500। ग्राहकों से अपॉइंटमेंट का समय पूछें और प्यार से बात करें।" required></textarea>
+            <label for="botPurpose">यह WhatsApp बॉट किस काम के लिए चाहिए? (डिटेल लिखें) *</label>
+            <textarea id="botPurpose" placeholder="उदाहरण: मेरी मोबाइल रिपेयर शॉप सुबह 10 से रात 9 खुलती है। स्क्रीन रिप्लेसमेंट 1200 से शुरू है। ग्राहकों को समय, कीमत और लोकेशन बताएं।" required></textarea>
             <div class="row-actions">
-              <button type="submit">अपना WhatsApp बॉट व QR बनाएं</button>
+              <button type="submit" style="padding:10px 16px; font-size:13px;">बॉट व QR स्कैनर बनाएं</button>
             </div>
             <div class="msg" id="createBotMsg"></div>
           </div>
@@ -157,17 +242,29 @@
     </section>
 
     <section>
-      <h2 style="margin-bottom:12px;">बने हुए अलग-अलग WhatsApp बॉट्स</h2>
+      <h2 style="border-bottom:none; padding-bottom:0; margin-bottom:12px;">सक्रिय यूज़र बॉट्स</h2>
       <div class="bots-grid" id="botsContainer"></div>
     </section>
   </main>
 
   <script>
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     async function api(url, options = {}) {
       const res = await fetch(url, {
         headers: { "Content-Type": "application/json" },
         ...options
       });
+      if (res.status === 401) {
+        window.location.href = "/login";
+        throw new Error("Authentication required");
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       return data;
@@ -179,11 +276,10 @@
     function renderBotsList(bots) {
       const container = document.getElementById("botsContainer");
       if (!bots.length) {
-        container.innerHTML = '<div class="card" style="color:#64748b;">अभी कोई अलग यूज़र बॉट नहीं बना है—ऊपर फ़ॉर्म भरकर पहला बॉट बनाएं!</div>';
+        container.innerHTML = '<div class="card" style="color:var(--muted); font-size:13px;">अभी कोई अलग यूज़र बॉट नहीं बना है—ऊपर फ़ॉर्म भरकर पहला बॉट बनाएं।</div>';
         return;
       }
 
-      // Only rebuild cards if bot IDs or statuses changed (avoids QR flicker while scanning)
       const existingIds = [...container.querySelectorAll("[data-bot-id]")].map((el) => el.dataset.botId);
       const newIds = bots.map((b) => b.id);
       const needsRebuild = existingIds.join(",") !== newIds.join(",");
@@ -193,34 +289,34 @@
         container.innerHTML = bots
           .map(
             (b) => `
-          <div class="card" data-bot-id="${b.id}">
+          <div class="card" data-bot-id="${esc(b.id)}">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
-                <h3 style="margin:0; font-size:16px;">${b.ownerName}</h3>
-                <div style="font-size:12px; color:#64748b;">${b.businessType}</div>
+                <h3 style="margin:0; font-size:16px;">${esc(b.ownerName)}</h3>
+                <div style="font-size:12px; color:var(--muted);">${esc(b.businessType)}</div>
               </div>
               <span class="pill" data-role="status">loading</span>
             </div>
-            <p style="font-size:12px; color:#334155; background:#f8fafc; padding:8px; border-radius:8px; margin:10px 0 0;">${b.purpose || "—"}</p>
+            <p style="font-size:12px; color:#d4d4d8; background:var(--surface-2); border:1px solid var(--border); padding:8px 10px; border-radius:7px; margin:10px 0 0;">${esc(b.purpose || "—")}</p>
             <div class="qr-box" data-role="qrBox">QR लोड हो रहा है...</div>
-            <div data-role="pairingWrap" style="margin-top:8px;">
+            <div data-role="pairingWrap" style="margin-top:10px;">
               <div style="display:flex; gap:6px;">
-                <input type="tel" data-role="pairPhone" placeholder="Pairing Code के लिए नंबर" style="flex:1; padding:6px 8px; font-size:12px;" />
-                <button type="button" class="outline" onclick="getPairCode('${b.id}')">कोड पाएं</button>
+                <input type="tel" data-role="pairPhone" placeholder="Pairing Code के लिए नंबर" style="flex:1; padding:7px 9px; font-size:12px;" />
+                <button type="button" class="outline" onclick="getPairCode('${esc(b.id)}')">कोड पाएं</button>
               </div>
-              <div data-role="pairOut" style="font-size:12px; font-weight:700; color:#1d4ed8; margin-top:4px;"></div>
+              <div data-role="pairOut" style="font-size:12px; font-weight:700; color:var(--yellow-hover); margin-top:4px;"></div>
             </div>
             <div class="row-actions">
-              <button type="button" data-role="onBtn" class="success" onclick="toggleBot('${b.id}', true)">✅ ON</button>
-              <button type="button" data-role="offBtn" class="danger" onclick="toggleBot('${b.id}', false)">⛔ OFF</button>
-              <button type="button" class="outline" onclick="restartBot('${b.id}', true)">🚪 Logout / नया QR</button>
-              <button type="button" class="outline" onclick="stopBot('${b.id}')">⏹️ Stop</button>
-              <button type="button" class="outline" style="color:#dc2626;" onclick="deleteBot('${b.id}')">🗑️ Delete</button>
+              <button type="button" data-role="onBtn" class="success" onclick="toggleBot('${esc(b.id)}', true)">ON</button>
+              <button type="button" data-role="offBtn" class="danger" onclick="toggleBot('${esc(b.id)}', false)">OFF</button>
+              <button type="button" class="outline" onclick="restartBot('${esc(b.id)}', true)">Logout / नया QR</button>
+              <button type="button" class="outline" onclick="stopBot('${esc(b.id)}')">Stop</button>
+              <button type="button" class="outline" style="color:#fca5a5; border-color:rgba(220,38,38,0.45);" onclick="deleteBot('${esc(b.id)}')">Delete</button>
             </div>
-            <div style="margin-top:10px; border-top:1px solid #e2e8f0; padding-top:8px;">
+            <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
               <div style="display:flex; gap:6px;">
-                <input type="text" data-role="testMsg" placeholder="इस बॉट से टेस्ट सवाल पूछें..." style="flex:1; padding:6px 8px; font-size:12px;" />
-                <button type="button" onclick="testBot('${b.id}')">टेस्ट</button>
+                <input type="text" data-role="testMsg" placeholder="इस बॉट से टेस्ट सवाल पूछें..." style="flex:1; padding:7px 9px; font-size:12px;" />
+                <button type="button" onclick="testBot('${esc(b.id)}')">टेस्ट</button>
               </div>
               <div class="test-out" data-role="testOut" style="display:none;"></div>
             </div>
@@ -250,20 +346,20 @@
         if (rt.status === "ready") {
           pairingWrap.style.display = "none";
           if (renderedQrById.get(b.id) !== "ready") {
-            qrBox.innerHTML = `<div style="color:#16a34a; font-weight:700;">✅ WhatsApp जुड़ा है (${rt.connectedPhone})</div><div style="font-size:12px; color:#64748b;">ऑटो-रिप्लाई: ${b.autoReplyEnabled ? "ON" : "OFF"}</div>`;
+            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp जुड़ा है (${esc(rt.connectedPhone)})</div><div style="font-size:12px; color:var(--muted); margin-top:4px;">ऑटो-रिप्लाई: ${b.autoReplyEnabled ? "ON" : "OFF"}</div>`;
             renderedQrById.set(b.id, "ready");
           }
         } else {
           pairingWrap.style.display = "block";
           if (rt.qrDataUrl) {
             if (renderedQrById.get(b.id) !== rt.qrDataUrl) {
-              qrBox.innerHTML = `<img src="${rt.qrDataUrl}" alt="QR for ${b.ownerName}" /><div style="font-size:12px; margin-top:6px;">WhatsApp → Linked Devices से स्कैन करें</div>`;
+              qrBox.innerHTML = `<img src="${rt.qrDataUrl}" alt="QR for ${esc(b.ownerName)}" /><div style="font-size:12px; color:var(--muted); margin-top:8px;">WhatsApp → Linked Devices से स्कैन करें</div>`;
               renderedQrById.set(b.id, rt.qrDataUrl);
             }
           } else {
             const stateKey = `state:${rt.status}:${rt.lastError || ""}`;
             if (renderedQrById.get(b.id) !== stateKey) {
-              qrBox.innerHTML = `<div style="font-size:13px; color:#64748b;">स्टेटस: ${rt.status}${rt.lastError ? " — " + rt.lastError : ""}</div>`;
+              qrBox.innerHTML = `<div style="font-size:13px; color:var(--muted);">स्टेटस: ${esc(rt.status)}${rt.lastError ? " — " + esc(rt.lastError) : ""}</div>`;
               renderedQrById.set(b.id, stateKey);
             }
           }
@@ -289,6 +385,11 @@
         pollTimer = setTimeout(loadBots, delay);
       }
     }
+
+    document.getElementById("lockSiteBtn").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.location.href = "/login";
+    });
 
     document.getElementById("createBotForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -363,7 +464,7 @@
       const out = card.querySelector('[data-role="testOut"]');
       if (!input) return;
       out.style.display = "block";
-      out.textContent = "सोच रहा हूँ...";
+      out.textContent = "प्रोसेस हो रहा है...";
       try {
         const res = await api(`/api/bots/${id}/test`, {
           method: "POST",
