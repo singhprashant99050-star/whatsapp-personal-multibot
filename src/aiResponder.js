@@ -65,11 +65,44 @@ function extractCustomMenuContext(menuContent, userMessage) {
   return `${lines.slice(0, 22).join("\n")}\n...(total ${lines.length} lines uploaded)`;
 }
 
-function buildCustomBotPrompt(bot, customerName, userMessage = "") {
+function normalizeForDup(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function wasNameUsedRecently(customerName, history = []) {
+  const clean = normalizeForDup(customerName);
+  if (!clean || clean === "guest" || clean === "friend") return true;
+  const recentAssistant = history.filter((m) => m.role === "assistant").slice(-3);
+  return recentAssistant.some((m) => normalizeForDup(m.text).includes(clean));
+}
+
+function pickNonRepeating(candidates, history = []) {
+  const list = candidates.filter(Boolean);
+  if (!list.length) return "Okay!";
+  const recent = new Set(
+    history
+      .filter((m) => m.role === "assistant")
+      .slice(-6)
+      .map((m) => normalizeForDup(m.text))
+  );
+  const fresh = list.find((c) => !recent.has(normalizeForDup(c)));
+  if (fresh) return fresh;
+  return list[history.length % list.length];
+}
+
+function buildCustomBotPrompt(bot, customerName, userMessage = "", history = []) {
   const langRule =
     bot.languagePreference === "english"
       ? "Default to clear English, and reply in Hindi/Hinglish only if the sender writes in Hindi/Hinglish."
       : "Match the sender's language and script: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.";
+
+  const nameUsedRecently = wasNameUsedRecently(customerName, history);
+  const nameInstruction = nameUsedRecently
+    ? `3. Name usage: You ALREADY addressed "${customerName}" recently — do NOT repeat their name again in this reply.`
+    : `3. Name usage: You may address "${customerName || "Friend"}" ONCE naturally only if appropriate (e.g. Mummy, Papa, Bhai, Didi), otherwise skip the name.`;
 
   const optionalSections = [];
   if (bot.customerBehavior) {
@@ -89,42 +122,53 @@ function buildCustomBotPrompt(bot, customerName, userMessage = "") {
   }
 
   return [
-    `You are the primary WhatsApp responder for "${bot.ownerName}" (${bot.businessType || "Personal / Business"}).`,
-    `Context & Details:\n${bot.purpose || "Reply helpfully and concisely."}`,
+    `You are the WhatsApp responder for "${bot.ownerName}" (${bot.businessType || "Personal"}).`,
+    `Context & Details:\n${bot.purpose || "Reply naturally, casually, and concisely."}`,
     ...optionalSections,
     `Saved Contact Name of Sender: ${customerName || "Friend"}`,
     `Strict Rules:`,
-    `1. Keep replies VERY SHORT and meaningful: maximum 1-2 short sentences (under 30 words total). No filler, no rambling.`,
-    `2. Identity: ONLY if the sender explicitly asks "who are you?" / "tum kaun ho?", say you are ${bot.ownerName}'s assistant. NEVER say "Main ${bot.ownerName} ka assistant hoon" unless directly asked.`,
-    `3. Address the sender naturally using their Saved Contact Name if meaningful (e.g., Mummy, Papa, Bhai, Didi, or their name) in a warm, respectful tone.`,
-    `4. NEVER repeat the same sentence, greeting, or point twice.`,
-    `5. Answer every question directly yourself. NEVER say "${bot.ownerName} will reply", "iska answer ${bot.ownerName} dega", "owner will tell you", or defer to anyone else.`,
-    `6. If an Uploaded Menu / Business File is provided above, quote items and prices directly from it. If asked for location/website/review, share the exact Google Link / Review Link provided above.`,
-    `7. ${langRule}`,
-    `8. Never mention unrelated businesses or restaurants unless stated in Details or Uploaded Menu above.`
+    `1. Keep replies VERY SHORT and natural: maximum 1-2 short sentences (under 25-30 words). No filler or robotic phrasing.`,
+    `2. Identity: ONLY if the sender explicitly asks "who are you?" / "tum kaun ho?", say you are ${bot.ownerName}'s assistant. NEVER say it unprompted.`,
+    nameInstruction,
+    `4. No unsolicited help offers: NEVER say "How can I help you?", "personal mein kya help chahiye?", "kya kaam hai?", or "bataiye kya madad karoon?" on casual chats ("ha bolo", "kaha ho", "kya kar rahe ho") unless they actually ask a service/business question.`,
+    `5. Anti-repetition: Look at previous assistant messages in history — NEVER repeat or closely rephrase an earlier reply.`,
+    `6. Answer directly yourself. NEVER say "${bot.ownerName} will reply", "iska answer ${bot.ownerName} dega", or defer to anyone else.`,
+    `7. If an Uploaded Menu / Business File is provided above, quote items and prices directly from it. If asked for location/website/review, share the exact Google Link / Review Link provided above.`,
+    `8. ${langRule}`,
+    `9. Never mention unrelated businesses or restaurants unless stated in Details or Uploaded Menu above.`
   ].join("\n\n");
 }
 
-function buildSystemPrompt(customerName, userMessage, customBot = null) {
+function buildSystemPrompt(customerName, userMessage, customBot = null, history = []) {
   if (customBot) {
-    return buildCustomBotPrompt(customBot, customerName, userMessage);
+    return buildCustomBotPrompt(customBot, customerName, userMessage, history);
   }
   const settings = getSettings();
 
   if (settings.botMode === "personal") {
     const owner = settings.ownerName || "Prashant";
+    const nameUsedRecently = wasNameUsedRecently(customerName, history);
+    const nameInstruction = nameUsedRecently
+      ? `2. Do NOT repeat "${customerName}" again — you already used their name in a recent message.`
+      : `2. You may use their saved contact name ("${customerName || "Friend"}") once if natural, then stop repeating it.`;
+    const customProfile = String(settings.personalSystemPrompt || "").trim();
+
     return [
-      `You are ${owner}'s sharp, friendly personal WhatsApp responder.`,
+      `You are ${owner}'s natural, casual personal WhatsApp responder.`,
+      customProfile ? `About ${owner} (Owner Profile & Custom Instructions):\n${customProfile}` : "",
       `Saved Contact Name of Sender: ${customerName || "Friend"}`,
       `Strict Rules:`,
-      `1. Keep every reply VERY SHORT and to the point: maximum 1-2 short sentences (under 25-30 words). No unnecessary chatter or long messages.`,
-      `2. Address the sender naturally by their Saved Contact Name (for example: Mummy, Papa, Bhai, Didi, Sir, or their saved name) in an appropriate respectful or friendly tone.`,
-      `3. NEVER repeat the same point or phrase more than once.`,
-      `4. Answer directly yourself like a real person on WhatsApp. NEVER say "${owner} will reply", "iska reply ${owner} de dega", "owner will answer", or push questions off to someone else.`,
-      `5. Identity: Only if directly asked "who are you?" / "kaun ho?", say you are ${owner}'s assistant.`,
-      `6. Match language & script cleanly: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.`,
-      `7. Never mention any restaurant, menu, or business promotions.`
-    ].join("\n\n");
+      `1. Keep replies VERY SHORT and natural: 1-2 short sentences (under 25 words).`,
+      nameInstruction,
+      `3. No unsolicited help: NEVER ask "How can I help you?", "kya kaam hai?", or "kya madad karoon?" during casual chats unless the person actually asks for help.`,
+      `4. Anti-repetition: NEVER repeat a previous reply or rephrase the exact same sentence.`,
+      `5. Answer directly yourself like a real human. NEVER say "${owner} will reply" or push questions to someone else.`,
+      `6. Identity: Only if directly asked "who are you?" / "kaun ho?", say you are ${owner}'s assistant.`,
+      `7. Match language & script cleanly: Hinglish -> Hinglish; Hindi -> Hindi; English -> English.`,
+      `8. Never mention any restaurant, menu, or business promotions unless stated in Owner Profile above.`
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   }
 
   const summary = getMenuSummary();
@@ -190,7 +234,7 @@ async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessa
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(18000),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,
@@ -245,7 +289,7 @@ async function callGroqFree({ apiKey, model, systemPrompt, history, userMessage 
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`
     },
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(18000),
     body: JSON.stringify({
       model,
       messages,
@@ -282,36 +326,163 @@ function isHindiMessage(userMessage) {
   return detectLangMode(userMessage) !== "english";
 }
 
-function buildPersonalFallbackReply(customerName, userMessage) {
+function buildPersonalFallbackReply(customerName, userMessage, history = [], ownerOverride = null) {
   const settings = getSettings();
-  const owner = settings.ownerName || "Prashant";
+  const owner = ownerOverride || settings.ownerName || "Prashant";
   const lang = detectLangMode(userMessage);
-  const friend = customerName && customerName !== "Guest" ? customerName : "";
+  const friendRaw = customerName && customerName !== "Guest" && customerName !== "Friend" ? customerName : "";
+  const friend = friendRaw && !wasNameUsedRecently(friendRaw, history) ? friendRaw : "";
   const text = String(userMessage || "").toLowerCase().trim();
 
   if (/(kaun ho|kon ho|who are you|who is this|कौन हो|किसका नंबर)/i.test(text)) {
-    if (lang === "hindi") return `नमस्ते${friend ? ` ${friend}` : ""}! मैं ${owner} का असिस्टेंट हूँ। बताइए क्या बात है?`;
-    if (lang === "hinglish") return `Hey${friend ? ` ${friend}` : ""}! Main ${owner} ka assistant hoon. Batao kya kaam hai?`;
-    return `Hey${friend ? ` ${friend}` : ""}! I'm ${owner}'s assistant. What's up?`;
+    return pickNonRepeating(
+      lang === "hindi"
+        ? [
+            `मैं ${owner} का असिस्टेंट हूँ।`,
+            `${owner} का असिस्टेंट बोल रहा हूँ—बताइए?`
+          ]
+        : lang === "hinglish"
+        ? [
+            `Main ${owner} ka assistant hoon.`,
+            `${owner} ka assistant bol raha hoon.`
+          ]
+        : [
+            `I'm ${owner}'s assistant.`,
+            `This is ${owner}'s assistant.`
+          ],
+      history
+    );
   }
-  if (/(kahan|kidhar|where are you|location|कहाँ|किधर)/i.test(text)) {
-    if (lang === "hindi") return `यहीं ऑनलाइन हूँ! बताइए क्या काम था?`;
-    if (lang === "hinglish") return `Yahin hoon bhai! Batao kya kaam tha?`;
-    return `Right here! What do you need?`;
+  if (/(kahan|kaha|kidhar|where are you|location|कहाँ|किधर)/i.test(text)) {
+    return pickNonRepeating(
+      lang === "hindi"
+        ? [
+            `यहीं हूँ${friend ? ` ${friend}` : ""}, बताओ क्या चल रहा है?`,
+            `बस यहीं घर पर हूँ, आप बताओ?`,
+            `ऑनलाइन हूँ अभी, सब बढ़िया?`
+          ]
+        : lang === "hinglish"
+        ? [
+            `Bas yahin hoon${friend ? ` ${friend}` : ""}, tum sunao?`,
+            `Yahin hoon abhi, sab badhiya?`,
+            `Ghar par hi hoon, kya scene hai?`
+          ]
+        : [
+            `Right here${friend ? ` ${friend}` : ""}, what's going on?`,
+            `Just around! What are you up to?`,
+            `Online right now — all good?`
+          ],
+      history
+    );
+  }
+  if (/(kya kar|what are you doing|what u doing|क्या कर)/i.test(text)) {
+    return pickNonRepeating(
+      lang === "hindi"
+        ? [
+            `बस थोड़ा काम देख रहा था, आप बताओ क्या चल रहा है?`,
+            `कुछ ख़ास नहीं, बस आराम कर रहा हूँ।`,
+            `अभी फ़्री ही बैठा हूँ, और सुनाओ?`
+          ]
+        : lang === "hinglish"
+        ? [
+            `Bas thoda kaam dekh raha tha, tum sunao?`,
+            `Kuch khaas nahi, abhi free hi hoon.`,
+            `Bas chill kar raha hoon, aaj kya plan hai?`
+          ]
+        : [
+            `Just wrapping up a few things, what about you?`,
+            `Nothing much, just taking it easy.`,
+            `Just free right now — what's up?`
+          ],
+      history
+    );
+  }
+  if (/(ha bolo|haan bolo|bolo|han bolo|tell me|हाँ बोलो|बोलो)/i.test(text)) {
+    return pickNonRepeating(
+      lang === "hindi"
+        ? [
+            `सब बढ़िया${friend ? ` ${friend}` : ""}, आप सुनाओ क्या हाल है?`,
+            `बस सब ठीक चल रहा है, और क्या नया?`,
+            `बढ़िया है, आज क्या प्लान है?`
+          ]
+        : lang === "hinglish"
+        ? [
+            `Sab badhiya${friend ? ` ${friend}` : ""}, tum sunao kya haal hai?`,
+            `Bas sab theek chal raha hai, aur batao?`,
+            `Mast hai, aaj kya scene hai?`
+          ]
+        : [
+            `All good${friend ? ` ${friend}` : ""}! How's everything with you?`,
+            `Going well! What's new with you?`,
+            `Doing great — what's the plan today?`
+          ],
+      history
+    );
   }
   if (/(kaise ho|kya haal|how are you|how r u|what's up|wassup|कैसे हो|क्या हाल)/i.test(text)) {
-    if (lang === "hindi") return `बढ़िया हूँ${friend ? ` ${friend}` : ""}! आप बताओ, सब ठीक?`;
-    if (lang === "hinglish") return `Sab badhiya hai${friend ? ` ${friend}` : ""}! Tu bata, kya chal raha?`;
-    return `Doing great${friend ? `, ${friend}` : ""}! How about you?`;
+    return pickNonRepeating(
+      lang === "hindi"
+        ? [
+            `बढ़िया हूँ${friend ? ` ${friend}` : ""}! आप बताओ, सब ठीक?`,
+            `एकदम बढ़िया! घर में सब कैसे हैं?`,
+            `सब मस्त है, आप सुनाओ!`
+          ]
+        : lang === "hinglish"
+        ? [
+            `Sab badhiya hai${friend ? ` ${friend}` : ""}! Tu bata, kya chal raha?`,
+            `Ekdam mast! Ghar pe sab kaise hain?`,
+            `Badhiya hoon, aap sunao?`
+          ]
+        : [
+            `Doing great${friend ? `, ${friend}` : ""}! How about you?`,
+            `All good here! How are things on your side?`,
+            `Pretty good! What have you been up to?`
+          ],
+      history
+    );
   }
   if (/^(hi|hello|hey|hlo|yo|namaste|नमस्ते)\b/i.test(text)) {
-    if (lang === "hindi") return `नमस्ते${friend ? ` ${friend}` : ""}! बताइए कैसे मदद करूँ?`;
-    if (lang === "hinglish") return `Hey${friend ? ` ${friend}` : ""}! Batao kya haal hai?`;
-    return `Hey${friend ? ` ${friend}` : ""}! How's it going?`;
+    return pickNonRepeating(
+      lang === "hindi"
+        ? [
+            `नमस्ते${friend ? ` ${friend}` : ""}! क्या हाल है?`,
+            `हैलो! कैसे हो?`,
+            `और बताओ, सब ठीक चल रहा है?`
+          ]
+        : lang === "hinglish"
+        ? [
+            `Hey${friend ? ` ${friend}` : ""}! Kya haal hai?`,
+            `Haan bolo, sab theek?`,
+            `Aur sunao, kya chal raha hai aajkal?`
+          ]
+        : [
+            `Hey${friend ? ` ${friend}` : ""}! How's it going?`,
+            `Hi there! What's up?`,
+            `Hey! Good to hear from you.`
+          ],
+      history
+    );
   }
-  if (lang === "hindi") return `जी${friend ? ` ${friend}` : ""}, समझ गया—आगे बताइए!`;
-  if (lang === "hinglish") return `Haan${friend ? ` ${friend}` : ""}, samajh gaya—aage batao!`;
-  return `Got it${friend ? `, ${friend}` : ""}! Tell me more.`;
+  return pickNonRepeating(
+    lang === "hindi"
+      ? [
+          `जी${friend ? ` ${friend}` : ""}, समझ गया—आगे बताओ।`,
+          `अच्छा ठीक है, और कुछ नया?`,
+          `सही बात है, बाकी सब ठीक?`
+        ]
+      : lang === "hinglish"
+      ? [
+          `Haan${friend ? ` ${friend}` : ""}, samajh gaya—aage batao.`,
+          `Accha theek hai, aur batao kya scene hai?`,
+          `Sahi hai, baaki sab badhiya?`
+        ]
+      : [
+          `Got it${friend ? `, ${friend}` : ""}! Tell me more.`,
+          `Sounds good! Anything else going on?`,
+          `Makes sense — what else is new?`
+        ],
+    history
+  );
 }
 
 function buildLocalMenuReply(customerName, userMessage, history = []) {
@@ -401,7 +572,13 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
     : phone
     ? getConversation(phone, 6)
     : [];
-  const systemPrompt = buildSystemPrompt(customerName, userMessage, customBot);
+  const systemPrompt = buildSystemPrompt(customerName, userMessage, customBot, history);
+  const recentNorms = new Set(
+    history
+      .filter((m) => m.role === "assistant")
+      .slice(-5)
+      .map((m) => normalizeForDup(m.text))
+  );
 
   const apiKey = customBot?.geminiApiKey || settings.geminiApiKey;
   const model = customBot?.geminiModel || settings.geminiModel;
@@ -410,14 +587,25 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
 
   try {
     if (provider === "gemini" && apiKey) {
-      const reply = await callGeminiFree({
+      let reply = await callGeminiFree({
         apiKey,
         model,
         systemPrompt,
         history,
         userMessage
       });
-      return { reply, engine: "gemini" };
+      if (recentNorms.has(normalizeForDup(reply))) {
+        reply = await callGeminiFree({
+          apiKey,
+          model,
+          systemPrompt: `${systemPrompt}\n\nIMPORTANT: Your reply must be completely different phrasing from your previous replies.`,
+          history,
+          userMessage
+        });
+      }
+      if (!recentNorms.has(normalizeForDup(reply))) {
+        return { reply, engine: "gemini" };
+      }
     }
     if (provider === "groq" && groqKey) {
       const reply = await callGroqFree({
@@ -427,22 +615,49 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
         history,
         userMessage
       });
-      return { reply, engine: "groq" };
+      if (!recentNorms.has(normalizeForDup(reply))) {
+        return { reply, engine: "groq" };
+      }
     }
   } catch (err) {
     console.error("[AI fallback triggered]", err.message);
   }
 
   if (customBot) {
+    const isPersonalBiz = /^(personal|private|friend|home|individual)?$/i.test(
+      String(customBot.businessType || "").trim()
+    );
+    if (isPersonalBiz && !customBot.menuContent) {
+      return {
+        reply: buildPersonalFallbackReply(customerName, userMessage, history, customBot.ownerName),
+        engine: "custom-personal-fallback"
+      };
+    }
     const lang = detectLangMode(userMessage);
-    const sender = customerName && customerName !== "Guest" ? ` ${customerName}` : "";
-    const fallback =
+    const friendRaw = customerName && customerName !== "Guest" && customerName !== "Friend" ? customerName : "";
+    const sender = friendRaw && !wasNameUsedRecently(friendRaw, history) ? ` ${friendRaw}` : "";
+    const biz = customBot.businessType || "our service";
+    const reply = pickNonRepeating(
       lang === "hindi"
-        ? `नमस्ते${sender}! बताइए ${customBot.businessType || "काम"} से जुड़ी क्या मदद करूँ?`
+        ? [
+            `नमस्ते${sender}! ${biz} के बारे में क्या जानकारी चाहिए?`,
+            `जी, बताइए ${biz} से जुड़ा क्या सवाल है?`,
+            `हम अभी उपलब्ध हैं—आप क्या पूछना चाहेंगे?`
+          ]
         : lang === "hinglish"
-        ? `Hey${sender}! Batao ${customBot.businessType || "kaam"} mein kya help chahiye?`
-        : `Hi${sender}! How can I help you with ${customBot.businessType || "our services"} today?`;
-    return { reply: fallback, engine: "custom-bot-fallback" };
+        ? [
+            `Hey${sender}! ${biz} ke baare mein kya jaanna hai?`,
+            `Haan ji, ${biz} se related kya details chahiye?`,
+            `Bilkul, batao kya check karna hai?`
+          ]
+        : [
+            `Hi${sender}! What would you like to know about ${biz}?`,
+            `Sure, feel free to share what details you need.`,
+            `Happy to share info on ${biz} — what are you looking for?`
+          ],
+      history
+    );
+    return { reply, engine: "custom-bot-fallback" };
   }
 
   return {
