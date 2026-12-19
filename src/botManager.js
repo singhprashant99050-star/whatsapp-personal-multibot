@@ -6,9 +6,16 @@ const { DATA_DIR } = require("./config");
 const { normalizePhone, addLog } = require("./store");
 const { generateHumanReply } = require("./aiResponder");
 const cloudStore = require("./cloudStore");
+const {
+  indexContactRecord,
+  resolveLidPhone,
+  runWithTypingPresence,
+  clearTypingPresence
+} = require("./typingHelper");
 
 const BOTS_FILE = path.join(DATA_DIR, "bots.json");
 const BOT_CONVERSATIONS_FILE = path.join(DATA_DIR, "bot-conversations.json");
+const BOT_CONTACTS_FILE = path.join(DATA_DIR, "bot-contacts.json");
 const AUTH_DATA_PATH = path.join(__dirname, "..", ".wwebjs_auth");
 
 let baileysPromise = null;
@@ -134,33 +141,61 @@ class MultiBotManager {
     return this.runtimes.get(id);
   }
 
-  recordBotContacts(rt, list = []) {
-    if (!rt?.savedContacts) return;
-    for (const c of list || []) {
-      const savedName = String(c?.name || "").trim();
-      if (!savedName) continue;
-      const keys = [c.id, c.lid, c.phoneNumber].filter(Boolean);
-      for (const k of keys) {
-        const str = String(k).trim();
-        rt.savedContacts.set(str, savedName);
-        const digits = str.replace(/@.*/, "");
-        if (digits) {
-          rt.savedContacts.set(digits, savedName);
-          const norm = normalizePhone(digits);
-          if (norm) rt.savedContacts.set(norm, savedName);
-        }
+  loadBotContacts(id, rt) {
+    const all = readJson(BOT_CONTACTS_FILE, {});
+    const saved = all[id] || {};
+    for (const [k, v] of Object.entries(saved)) {
+      if (k && typeof v === "string" && v.trim()) {
+        rt.savedContacts.set(k, v.trim());
       }
     }
   }
 
-  resolveBotContactName(rt, msg, phone, remoteJid) {
+  schedulePersistBotContacts(id, rt) {
+    if (rt.contactsPersistTimer) return;
+    rt.contactsPersistTimer = setTimeout(() => {
+      rt.contactsPersistTimer = null;
+      try {
+        const all = readJson(BOT_CONTACTS_FILE, {});
+        all[id] = Object.fromEntries(rt.savedContacts.entries());
+        writeJson(BOT_CONTACTS_FILE, all);
+      } catch {
+        // ignore write errors
+      }
+    }, 800);
+    if (typeof rt.contactsPersistTimer.unref === "function") {
+      rt.contactsPersistTimer.unref();
+    }
+  }
+
+  recordBotContacts(rt, list = [], botId = null) {
+    if (!rt?.savedContacts) return;
+    let changed = false;
+    for (const c of list || []) {
+      if (indexContactRecord(rt.savedContacts, c)) {
+        changed = true;
+      }
+    }
+    if (changed && botId) {
+      this.schedulePersistBotContacts(botId, rt);
+    }
+  }
+
+  resolveBotContactName(rt, msg, phone, remoteJid, lidPhone = "") {
+    const rawJidDigits = String(remoteJid || "").replace(/@.*/, "");
+    const altDigits = String(msg?.key?.remoteJidAlt || "").replace(/@.*/, "");
+    const lidDigits = String(lidPhone || "").replace(/@.*/, "");
+    const normPhone = normalizePhone(phone);
     const candidates = [
       remoteJid,
       msg?.key?.remoteJidAlt,
-      String(remoteJid || "").replace(/@.*/, ""),
-      String(msg?.key?.remoteJidAlt || "").replace(/@.*/, ""),
+      lidPhone,
+      rawJidDigits,
+      altDigits,
+      lidDigits,
       phone,
-      normalizePhone(phone)
+      normPhone,
+      normPhone.length >= 10 ? normPhone.slice(-10) : ""
     ].filter(Boolean);
     for (const key of candidates) {
       const hit = rt?.savedContacts?.get(String(key));
@@ -263,6 +298,7 @@ class MultiBotManager {
   }
 
   async _initSocket(id, rt) {
+    this.loadBotContacts(id, rt);
     const baileys = await loadBaileys();
     const {
       default: makeWASocket,
@@ -313,11 +349,11 @@ class MultiBotManager {
 
     sock.ev.on("messaging-history.set", ({ contacts }) => {
       if (Array.isArray(contacts) && contacts.length) {
-        this.recordBotContacts(rt, contacts);
+        this.recordBotContacts(rt, contacts, id);
       }
     });
-    sock.ev.on("contacts.upsert", (contacts) => this.recordBotContacts(rt, contacts));
-    sock.ev.on("contacts.update", (updates) => this.recordBotContacts(rt, updates));
+    sock.ev.on("contacts.upsert", (contacts) => this.recordBotContacts(rt, contacts, id));
+    sock.ev.on("contacts.update", (updates) => this.recordBotContacts(rt, updates, id));
 
     sock.ev.on("connection.update", async (update) => {
       if (rt.client !== sock || rt.stopping) return;
@@ -394,7 +430,8 @@ class MultiBotManager {
             !remoteJid ||
             remoteJid === "status@broadcast" ||
             remoteJid.endsWith("@g.us") ||
-            remoteJid.endsWith("@broadcast")
+            remoteJid.endsWith("@broadcast") ||
+            remoteJid.endsWith("@newsletter")
           ) {
             continue;
           }
@@ -415,7 +452,10 @@ class MultiBotManager {
             }
           }
 
-          const rawPhone = String(msg.key?.remoteJidAlt || remoteJid).replace(/@.*/, "");
+          const lidPhone = remoteJid.endsWith("@lid")
+            ? await resolveLidPhone(sock, remoteJid)
+            : "";
+          const rawPhone = String(msg.key?.remoteJidAlt || lidPhone || remoteJid).replace(/@.*/, "");
           const phone = normalizePhone(rawPhone) || rawPhone;
 
           const dedupeKey = `${phone}::${body.toLowerCase()}`;
@@ -427,27 +467,32 @@ class MultiBotManager {
           rt.recentHandledKeys.set(dedupeKey, Date.now());
           rt.inFlightPhones.add(phone);
           try {
-            const senderName = this.resolveBotContactName(rt, msg, phone, remoteJid);
+            const senderName = this.resolveBotContactName(rt, msg, phone, remoteJid, lidPhone);
 
             const history = this.getBotHistory(id, phone, 8);
             this.appendBotHistory(id, phone, "user", body);
 
-            await sock.sendPresenceUpdate("composing", remoteJid).catch(() => {});
-
-            const { reply, engine } = await generateHumanReply({
-              phone,
-              customerName: senderName,
-              userMessage: body,
-              customBot: latestBot,
-              historyOverride: history
-            });
+            const typingJids = [remoteJid, msg.key?.remoteJidAlt].filter(Boolean);
+            const { reply, engine } = await runWithTypingPresence(
+              sock,
+              msg.key,
+              typingJids,
+              () =>
+                generateHumanReply({
+                  phone,
+                  customerName: senderName,
+                  userMessage: body,
+                  customBot: latestBot,
+                  historyOverride: history
+                }),
+              { minTypingMs: 450 }
+            );
 
             rt.recentOutgoingTexts.add(reply);
             setTimeout(() => rt.recentOutgoingTexts.delete(reply), 15000);
 
-            await wait(700 + Math.floor(Math.random() * 800));
             await sock.sendMessage(remoteJid, { text: reply });
-            await sock.sendPresenceUpdate("paused", remoteJid).catch(() => {});
+            clearTypingPresence(sock, typingJids);
 
             this.appendBotHistory(id, phone, "assistant", reply);
             addLog("multibot", `[${latestBot.ownerName}] Replied to ${senderName} via ${engine}`);
