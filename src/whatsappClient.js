@@ -14,6 +14,16 @@ const {
 } = require("./store");
 const { generateHumanReply } = require("./aiResponder");
 const cloudStore = require("./cloudStore");
+const {
+  indexContactRecord,
+  loadContactsMapFromDisk,
+  persistContactsMap,
+  resolveLidPhone,
+  runWithTypingPresence,
+  clearTypingPresence
+} = require("./typingHelper");
+
+const MAIN_CONTACTS_FILE = "contacts-main.json";
 
 const AUTH_DATA_PATH = path.join(__dirname, "..", ".wwebjs_auth");
 const MAIN_AUTH_DIR = path.join(AUTH_DATA_PATH, "baileys-main");
@@ -95,47 +105,68 @@ class WhatsAppService {
     this.repliedMessageIds = new Set();
     this.recentUnreplied = new Map();
     this.savedContacts = new Map();
+    this.contactsPersistTimer = null;
     this.inFlightPhones = new Set();
     this.recentHandledKeys = new Map();
     this.recentOutgoingTexts = new Set();
   }
 
-  recordContacts(list = []) {
-    for (const c of list || []) {
-      const savedName = String(c?.name || "").trim();
-      if (!savedName) continue;
-      const keys = [c.id, c.lid, c.phoneNumber].filter(Boolean);
-      for (const k of keys) {
-        const str = String(k).trim();
-        this.savedContacts.set(str, savedName);
-        const digits = str.replace(/@.*/, "");
-        if (digits) {
-          this.savedContacts.set(digits, savedName);
-          const norm = normalizePhone(digits);
-          if (norm) this.savedContacts.set(norm, savedName);
-        }
+  loadSavedContacts() {
+    loadContactsMapFromDisk(MAIN_CONTACTS_FILE, this.savedContacts);
+  }
+
+  schedulePersistContacts() {
+    if (this.contactsPersistTimer) return;
+    this.contactsPersistTimer = setTimeout(() => {
+      this.contactsPersistTimer = null;
+      try {
+        persistContactsMap(MAIN_CONTACTS_FILE, this.savedContacts);
+      } catch {
+        // ignore write errors
       }
+    }, 800);
+    if (typeof this.contactsPersistTimer.unref === "function") {
+      this.contactsPersistTimer.unref();
     }
   }
 
-  resolveContactName(msg, phone, remoteJid) {
+  recordContacts(list = []) {
+    let changed = false;
+    for (const c of list || []) {
+      if (indexContactRecord(this.savedContacts, c)) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.schedulePersistContacts();
+    }
+  }
+
+  resolveContactName(msg, phone, remoteJid, lidPhone = "") {
+    const rawJidDigits = String(remoteJid || "").replace(/@.*/, "");
+    const altDigits = String(msg?.key?.remoteJidAlt || "").replace(/@.*/, "");
+    const lidDigits = String(lidPhone || "").replace(/@.*/, "");
+    const normPhone = normalizePhone(phone);
     const candidates = [
       remoteJid,
       msg?.key?.remoteJidAlt,
-      String(remoteJid || "").replace(/@.*/, ""),
-      String(msg?.key?.remoteJidAlt || "").replace(/@.*/, ""),
+      lidPhone,
+      rawJidDigits,
+      altDigits,
+      lidDigits,
       phone,
-      normalizePhone(phone)
+      normPhone,
+      normPhone.length >= 10 ? normPhone.slice(-10) : ""
     ].filter(Boolean);
     for (const key of candidates) {
       const hit = this.savedContacts.get(String(key));
       if (hit) return { name: hit, isSaved: true };
     }
     const existing = findCustomer(phone);
-    if (existing?.name && existing.name !== "Guest") {
-      return { name: existing.name, isSaved: false };
+    if (existing?.name && existing.name !== "Guest" && existing.name !== "Friend") {
+      return { name: existing.name, isSaved: Boolean(existing.isSavedName) };
     }
-    return { name: msg?.pushName || "Guest", isSaved: false };
+    return { name: msg?.pushName || "Friend", isSaved: false };
   }
 
   getStatus() {
@@ -181,6 +212,7 @@ class WhatsAppService {
   }
 
   async _initSocket() {
+    this.loadSavedContacts();
     const baileys = await loadBaileys();
     const {
       default: makeWASocket,
@@ -389,7 +421,14 @@ class WhatsAppService {
 
   async handleIncomingMessage(msg) {
     const remoteJid = msg?.key?.remoteJid;
-    if (!msg?.message || !remoteJid || remoteJid === "status@broadcast" || remoteJid.endsWith("@g.us") || remoteJid.endsWith("@broadcast")) {
+    if (
+      !msg?.message ||
+      !remoteJid ||
+      remoteJid === "status@broadcast" ||
+      remoteJid.endsWith("@g.us") ||
+      remoteJid.endsWith("@broadcast") ||
+      remoteJid.endsWith("@newsletter")
+    ) {
       return;
     }
 
@@ -409,9 +448,12 @@ class WhatsAppService {
       return;
     }
 
-    const rawNumber = String(msg.key?.remoteJidAlt || remoteJid).replace(/@.*/, "");
+    const lidPhone = remoteJid.endsWith("@lid")
+      ? await resolveLidPhone(this.client, remoteJid)
+      : "";
+    const rawNumber = String(msg.key?.remoteJidAlt || lidPhone || remoteJid).replace(/@.*/, "");
     const phone = normalizePhone(rawNumber) || rawNumber;
-    const resolved = this.resolveContactName(msg, phone, remoteJid);
+    const resolved = this.resolveContactName(msg, phone, remoteJid, lidPhone);
     const displayName = resolved.name;
     const msgId = msg.key?.id;
 
@@ -481,8 +523,8 @@ class WhatsAppService {
       name: displayName,
       source: "whatsapp"
     });
-    if (resolved.isSaved && customer.name !== displayName) {
-      customer = updateCustomerFields(phone, { name: displayName }) || customer;
+    if (resolved.isSaved && (customer.name !== displayName || !customer.isSavedName)) {
+      customer = updateCustomerFields(phone, { name: displayName, isSavedName: true }) || customer;
     }
     appendConversation(phone, "user", body);
 
@@ -508,21 +550,22 @@ class WhatsAppService {
       }
     }
 
-    if (this.client) {
-      await this.client.sendPresenceUpdate("composing", remoteJid).catch(() => {});
-    }
+    const typingJids = [remoteJid, msg.key?.remoteJidAlt].filter(Boolean);
+    const { reply, engine } = await runWithTypingPresence(
+      this.client,
+      msg.key,
+      typingJids,
+      () =>
+        generateHumanReply({
+          phone,
+          customerName: customer.name,
+          userMessage: body
+        }),
+      { minTypingMs: 450 }
+    );
 
-    const { reply, engine } = await generateHumanReply({
-      phone,
-      customerName: customer.name,
-      userMessage: body
-    });
-
-    await wait(600 + Math.floor(Math.random() * 700));
     await this.sendDirect(remoteJid, reply);
-    if (this.client) {
-      await this.client.sendPresenceUpdate("paused", remoteJid).catch(() => {});
-    }
+    clearTypingPresence(this.client, typingJids);
 
     if (msgId) {
       this.repliedMessageIds.add(msgId);
