@@ -7,7 +7,9 @@ const SYNCED_DATA_FILES = new Set([
   "customers.json",
   "offers.json",
   "conversations.json",
-  "bot-conversations.json"
+  "bot-conversations.json",
+  "contacts-main.json",
+  "bot-contacts.json"
 ]);
 
 function getRestConfig() {
