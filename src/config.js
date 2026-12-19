@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS = {
     process.env.GOOGLE_REVIEW_URL || "https://g.page/r/YOUR_GOOGLE_REVIEW_LINK/review",
   aiProvider: (process.env.AI_PROVIDER || "gemini").toLowerCase(),
   geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash-lite",
   groqApiKey: process.env.GROQ_API_KEY || "",
   groqModel: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
   reviewDelayMinutes: Number(process.env.REVIEW_DELAY_MINUTES || 5),
@@ -54,7 +54,11 @@ function getSettings() {
   }
   try {
     const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
-    return { ...DEFAULT_SETTINGS, ...saved };
+    const merged = { ...DEFAULT_SETTINGS, ...saved };
+    if (merged.geminiModel === "gemini-3.8-flash" || merged.geminiModel === "gemini-3.5-flash-lite") {
+      merged.geminiModel = "gemini-2.5-flash-lite";
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
