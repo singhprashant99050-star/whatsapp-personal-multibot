@@ -260,7 +260,7 @@ async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessa
     temperature: 0.45,
     maxOutputTokens: 90
   };
-  if (activeModel.includes("2.5") || activeModel.includes("3.")) {
+  if (activeModel === "gemini-2.5-flash") {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
@@ -294,7 +294,13 @@ async function callGeminiFree({ apiKey, model, systemPrompt, history, userMessag
   } catch (err) {
     const fallbackModel =
       model === "gemini-2.5-flash-lite" ? "gemini-2.0-flash" : "gemini-2.5-flash-lite";
-    if (err.status === 503 || err.status === 429 || err.status === 404 || err.name === "TimeoutError") {
+    if (
+      err.status === 400 ||
+      err.status === 503 ||
+      err.status === 429 ||
+      err.status === 404 ||
+      err.name === "TimeoutError"
+    ) {
       return await callGeminiModel({
         apiKey,
         model: fallbackModel,
