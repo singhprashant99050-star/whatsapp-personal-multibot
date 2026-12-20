@@ -2,7 +2,7 @@ name: Keep Personal Bot Awake
 
 on:
   schedule:
-    - cron: "*/5 3-15 * * *"
+    - cron: "*/5 1-14 * * *"
   workflow_dispatch:
 
 jobs:
@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Ping Render health during active IST hours (08:30-20:30 IST)
+      - name: Ping Render health during active IST hours (07:00-19:30 IST)
         run: |
           ist_hm=$(TZ=Asia/Kolkata date +%H%M)
-          if [ "$ist_hm" -ge 0830 ] && [ "$ist_hm" -le 2030 ]; then
+          if [ "$ist_hm" -ge 0700 ] && [ "$ist_hm" -le 1930 ]; then
             curl -fsS --max-time 60 https://whatsapp-personal-multibot.onrender.com/health
           else
             echo "Outside active window ($ist_hm IST) — conserving free workspace hours."
