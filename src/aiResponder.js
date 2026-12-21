@@ -229,10 +229,7 @@ function buildSystemPrompt(customerName, userMessage, customBot = null, history 
 }
 
 async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessage }) {
-  const activeModel =
-    !model || model === "gemini-3.8-flash" || model === "gemini-3.5-flash-lite"
-      ? "gemini-2.5-flash-lite"
-      : model;
+  const activeModel = model || "gemini-3.8-flash";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     activeModel
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -289,28 +286,28 @@ async function callGeminiModel({ apiKey, model, systemPrompt, history, userMessa
 }
 
 async function callGeminiFree({ apiKey, model, systemPrompt, history, userMessage }) {
-  try {
-    return await callGeminiModel({ apiKey, model, systemPrompt, history, userMessage });
-  } catch (err) {
-    const fallbackModel =
-      model === "gemini-2.5-flash-lite" ? "gemini-2.0-flash" : "gemini-2.5-flash-lite";
-    if (
-      err.status === 400 ||
-      err.status === 503 ||
-      err.status === 429 ||
-      err.status === 404 ||
-      err.name === "TimeoutError"
-    ) {
+  const candidates = [];
+  for (const m of ["gemini-3.8-flash", model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]) {
+    if (m && !candidates.includes(m)) candidates.push(m);
+  }
+  const errors = [];
+  for (const candidate of candidates) {
+    try {
       return await callGeminiModel({
         apiKey,
-        model: fallbackModel,
+        model: candidate,
         systemPrompt,
         history,
         userMessage
       });
+    } catch (err) {
+      errors.push(`${candidate}:${err.status || "err"}`);
+      if (![400, 404, 429, 500, 503].includes(err.status) && err.name !== "TimeoutError") {
+        throw err;
+      }
     }
-    throw err;
   }
+  throw new Error(`Gemini failed [${errors.join(", ")}]`);
 }
 
 async function callGroqFree({ apiKey, model, systemPrompt, history, userMessage }) {
@@ -639,6 +636,7 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
   const provider = customBot?.aiProvider || settings.aiProvider;
   const groqKey = customBot?.groqApiKey || settings.groqApiKey;
 
+  let lastAiError = "";
   try {
     if (provider === "gemini" && apiKey) {
       const reply = await callGeminiFree({
@@ -665,7 +663,24 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
       }
     }
   } catch (err) {
-    console.error("[AI fallback triggered]", err.message);
+    lastAiError = err?.message || String(err);
+    console.error("[AI fallback triggered]", lastAiError);
+    if (provider === "gemini" && groqKey) {
+      try {
+        const reply = await callGroqFree({
+          apiKey: groqKey,
+          model: settings.groqModel,
+          systemPrompt,
+          history,
+          userMessage
+        });
+        if (!recentNorms.has(normalizeForDup(reply))) {
+          return { reply, engine: "groq-failover" };
+        }
+      } catch (groqErr) {
+        lastAiError += ` | Groq: ${groqErr?.message || groqErr}`;
+      }
+    }
   }
 
   if (customBot) {
@@ -675,7 +690,8 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
     if (isPersonalBiz && !customBot.menuContent) {
       return {
         reply: buildPersonalFallbackReply(customerName, userMessage, history, customBot.ownerName),
-        engine: "custom-personal-fallback"
+        engine: "custom-personal-fallback",
+        ...(lastAiError ? { aiError: lastAiError } : {})
       };
     }
     const lang = detectLangMode(userMessage);
@@ -702,12 +718,17 @@ async function generateHumanReply({ phone, customerName, userMessage, customBot 
           ],
       history
     );
-    return { reply, engine: "custom-bot-fallback" };
+    return {
+      reply,
+      engine: "custom-bot-fallback",
+      ...(lastAiError ? { aiError: lastAiError } : {})
+    };
   }
 
   return {
     reply: buildLocalMenuReply(customerName, userMessage, history),
-    engine: settings.botMode === "personal" ? "personal-fallback" : "local-menu-fallback"
+    engine: settings.botMode === "personal" ? "personal-fallback" : "local-menu-fallback",
+    ...(lastAiError ? { aiError: lastAiError } : {})
   };
 }
 
