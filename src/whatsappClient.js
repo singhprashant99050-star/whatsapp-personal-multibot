@@ -551,7 +551,7 @@ class WhatsAppService {
     }
 
     const typingJids = [remoteJid, msg.key?.remoteJidAlt].filter(Boolean);
-    const { reply, engine } = await runWithTypingPresence(
+    const { reply, engine, offerImages } = await runWithTypingPresence(
       this.client,
       msg.key,
       typingJids,
@@ -564,7 +564,11 @@ class WhatsAppService {
       { minTypingMs: 450 }
     );
 
-    await this.sendDirect(remoteJid, reply);
+    if (Array.isArray(offerImages) && offerImages.length > 0) {
+      await this.sendOfferWithPhotos(remoteJid, reply, offerImages);
+    } else {
+      await this.sendDirect(remoteJid, reply);
+    }
     clearTypingPresence(this.client, typingJids);
 
     if (msgId) {
@@ -600,12 +604,16 @@ class WhatsAppService {
       const customer = findCustomer(item.phone);
       if (customer?.optedOut) continue;
 
-      const { reply, engine } = await generateHumanReply({
+      const { reply, engine, offerImages } = await generateHumanReply({
         phone: item.phone,
         customerName: item.name,
         userMessage: item.lastMessage
       });
-      await this.sendDirect(item.chatId, reply);
+      if (Array.isArray(offerImages) && offerImages.length > 0) {
+        await this.sendOfferWithPhotos(item.chatId, reply, offerImages);
+      } else {
+        await this.sendDirect(item.chatId, reply);
+      }
       if (item.msgId) this.repliedMessageIds.add(item.msgId);
       this.recentUnreplied.delete(item.phone);
       appendConversation(item.phone, "assistant", reply);
@@ -631,12 +639,16 @@ class WhatsAppService {
     const targetChatId = normalizeJid(customer.chatId || phone);
     updateCustomerFields(phone, { lastOwnerReplyAt: null, chatId: targetChatId });
 
-    const { reply, engine } = await generateHumanReply({
+    const { reply, engine, offerImages } = await generateHumanReply({
       phone,
       customerName: customer.name,
       userMessage: lastMsg.text
     });
-    await this.sendDirect(targetChatId, reply);
+    if (Array.isArray(offerImages) && offerImages.length > 0) {
+      await this.sendOfferWithPhotos(targetChatId, reply, offerImages);
+    } else {
+      await this.sendDirect(targetChatId, reply);
+    }
     this.recentUnreplied.delete(phone);
     appendConversation(phone, "assistant", reply);
     addLog("chat", `Replied to pending message from ${customer.name} (${phone}) via ${engine}`);
@@ -663,7 +675,42 @@ class WhatsAppService {
     }
   }
 
-  enqueueMessage({ phone, chatId: explicitChatId, text, reason = "automation", onSent, onError }) {
+  async sendOfferWithPhotos(chatId, captionText, images = []) {
+    if (!this.client || this.status !== "ready") {
+      throw new Error("WhatsApp is not connected yet");
+    }
+    const buffers = [];
+    for (const item of (Array.isArray(images) ? images : []).slice(0, 4)) {
+      const raw = typeof item === "string" ? item : String(item?.dataUrl || "");
+      const m = raw.match(/^data:image\/[a-zA-Z0-9+.-]+;base64,(.+)$/i);
+      if (m && m[1]) {
+        buffers.push(Buffer.from(m[1], "base64"));
+      }
+    }
+    if (buffers.length === 0) {
+      return this.sendDirect(chatId, captionText);
+    }
+
+    const targetJid = normalizeJid(chatId);
+    const sendKey = `${targetJid}::${captionText}`;
+    this.pendingBotSends.add(sendKey);
+    this.recentOutgoingTexts.add(captionText);
+    setTimeout(() => this.recentOutgoingTexts.delete(captionText), 15000);
+    try {
+      await this.client.sendMessage(targetJid, {
+        image: buffers[0],
+        caption: captionText
+      });
+      for (let i = 1; i < buffers.length; i += 1) {
+        await wait(350);
+        await this.client.sendMessage(targetJid, { image: buffers[i] });
+      }
+    } finally {
+      setTimeout(() => this.pendingBotSends.delete(sendKey), 4000);
+    }
+  }
+
+  enqueueMessage({ phone, chatId: explicitChatId, text, images = [], reason = "automation", onSent, onError }) {
     const customer = findCustomer(phone);
     const targetJid = normalizeJid(explicitChatId || customer?.chatId || phone);
     if (!targetJid || !text) return false;
@@ -671,6 +718,7 @@ class WhatsAppService {
       phone: normalizePhone(phone),
       chatId: targetJid,
       text,
+      images: Array.isArray(images) ? images.slice(0, 4) : [],
       reason,
       onSent,
       onError
@@ -695,7 +743,11 @@ class WhatsAppService {
             continue;
           }
 
-          await this.sendDirect(job.chatId, job.text);
+          if (Array.isArray(job.images) && job.images.length > 0) {
+            await this.sendOfferWithPhotos(job.chatId, job.text, job.images);
+          } else {
+            await this.sendDirect(job.chatId, job.text);
+          }
           if (typeof job.onSent === "function") {
             await job.onSent();
           }
