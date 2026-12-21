@@ -608,6 +608,19 @@ function buildLocalMenuReply(customerName, userMessage, history = []) {
 
 async function generateHumanReply({ phone, customerName, userMessage, customBot = null, historyOverride = null }) {
   const settings = getSettings();
+  const activeOffer = !customBot ? getActiveOffer() : null;
+  if (
+    activeOffer &&
+    /\b(offer|offers|discount|deal|deals|specials?)\b|ऑफर|छूट/i.test(String(userMessage || ""))
+  ) {
+    const validLine = activeOffer.validUntil ? `\n⏳ *Valid:* ${activeOffer.validUntil}` : "";
+    const offerReply = `🎁 *${activeOffer.title}*\n\n${activeOffer.message}${validLine}`;
+    return {
+      reply: offerReply,
+      engine: "active-offer",
+      offerImages: Array.isArray(activeOffer.images) ? activeOffer.images.slice(0, 4) : []
+    };
+  }
   const history = Array.isArray(historyOverride)
     ? historyOverride
     : phone
