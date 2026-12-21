@@ -466,13 +466,18 @@ class WhatsAppService {
       }
     }
 
-    const dedupeKey = `${phone}::${body.toLowerCase()}`;
+    const dedupeKey = body ? `${phone}::${body.toLowerCase()}` : `${phone}::__media__`;
+    const cooldownMs = body ? 6000 : 30000;
     const prevAt = this.recentHandledKeys.get(dedupeKey) || 0;
-    if (body && Date.now() - prevAt < 6000) return;
+    if (Date.now() - prevAt < cooldownMs) return;
     if (body && this.recentOutgoingTexts.has(body)) return;
     if (this.inFlightPhones.has(phone)) return;
 
-    if (body) this.recentHandledKeys.set(dedupeKey, Date.now());
+    this.recentHandledKeys.set(dedupeKey, Date.now());
+    if (this.recentHandledKeys.size > 500) {
+      const oldestKey = this.recentHandledKeys.keys().next().value;
+      this.recentHandledKeys.delete(oldestKey);
+    }
     this.inFlightPhones.add(phone);
     try {
       await this._processIncomingMessageBody({ msg, remoteJid, body, phone, resolved, displayName, msgId });
@@ -482,17 +487,39 @@ class WhatsAppService {
   }
 
   async _processIncomingMessageBody({ msg, remoteJid, body, phone, resolved, displayName, msgId }) {
+    const settings = getSettings();
 
     if (!body) {
+      if (!settings.autoReplyEnabled) return;
       if (hasAnyMedia(msg.message)) {
         const mediaReply =
-          getSettings().botMode === "personal"
+          settings.botMode === "personal"
             ? "Got it! Please drop a text message so I can reply properly 😊"
             : "Thanks for reaching out to *CHATKARA*! 😊 Please send a text message (such as a dish name, offer inquiry, or table booking) so I can help right away.";
         await this.sendDirect(remoteJid, mediaReply);
         if (msgId) this.repliedMessageIds.add(msgId);
         addLog("chat", `Replied to media-only message from ${displayName} (${phone})`);
       }
+      return;
+    }
+
+    if (!settings.autoReplyEnabled) {
+      let customer = findCustomer(phone) || upsertCustomer({
+        phone,
+        chatId: remoteJid,
+        name: displayName,
+        source: "whatsapp"
+      });
+      appendConversation(phone, "user", body);
+      this.recentUnreplied.set(phone, {
+        chatId: remoteJid,
+        msgId,
+        phone,
+        name: customer.name,
+        unreadCount: 1,
+        lastMessage: body,
+        at: new Date().toISOString()
+      });
       return;
     }
 
@@ -537,9 +564,6 @@ class WhatsAppService {
       lastMessage: body,
       at: new Date().toISOString()
     });
-
-    const settings = getSettings();
-    if (!settings.autoReplyEnabled) return;
 
     if (customer.lastOwnerReplyAt) {
       const elapsedMins =
