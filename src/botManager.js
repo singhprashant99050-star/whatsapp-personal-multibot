@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const pino = require("pino");
 const QRCode = require("qrcode");
-const { DATA_DIR } = require("./config");
+const { DATA_DIR, getSettings, isPhoneBlocked } = require("./config");
 const { normalizePhone, addLog } = require("./store");
 const { generateHumanReply } = require("./aiResponder");
 const cloudStore = require("./cloudStore");
@@ -298,7 +298,6 @@ class MultiBotManager {
   }
 
   async _initSocket(id, rt) {
-    this.loadBotContacts(id, rt);
     const baileys = await loadBaileys();
     const {
       default: makeWASocket,
@@ -307,6 +306,7 @@ class MultiBotManager {
       Browsers
     } = baileys;
 
+    this.loadBotContacts(id, rt);
     const authDir = path.join(AUTH_DATA_PATH, `baileys-${id}`);
     const { state, saveCreds } = await cloudStore.useCloudOrFileAuthState(
       authDir,
@@ -457,6 +457,14 @@ class MultiBotManager {
             : "";
           const rawPhone = String(msg.key?.remoteJidAlt || lidPhone || remoteJid).replace(/@.*/, "");
           const phone = normalizePhone(rawPhone) || rawPhone;
+          const globalSettings = getSettings();
+          if (
+            isPhoneBlocked(phone, globalSettings) ||
+            isPhoneBlocked(rawPhone, globalSettings) ||
+            isPhoneBlocked(lidPhone, globalSettings)
+          ) {
+            continue;
+          }
 
           const dedupeKey = `${phone}::${body.toLowerCase()}`;
           const prevAt = rt.recentHandledKeys.get(dedupeKey) || 0;

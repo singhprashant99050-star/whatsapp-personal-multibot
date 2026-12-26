@@ -3,7 +3,7 @@ const path = require("path");
 const pino = require("pino");
 const QRCode = require("qrcode");
 const qrcodeTerminal = require("qrcode-terminal");
-const { getSettings } = require("./config");
+const { getSettings, isPhoneBlocked } = require("./config");
 const {
   normalizePhone,
   findCustomer,
@@ -453,6 +453,15 @@ class WhatsAppService {
       : "";
     const rawNumber = String(msg.key?.remoteJidAlt || lidPhone || remoteJid).replace(/@.*/, "");
     const phone = normalizePhone(rawNumber) || rawNumber;
+    const settings = getSettings();
+    if (
+      isPhoneBlocked(phone, settings) ||
+      isPhoneBlocked(rawNumber, settings) ||
+      isPhoneBlocked(lidPhone, settings)
+    ) {
+      this.recentUnreplied.delete(phone);
+      return;
+    }
     const resolved = this.resolveContactName(msg, phone, remoteJid, lidPhone);
     const displayName = resolved.name;
     const msgId = msg.key?.id;
@@ -625,6 +634,7 @@ class WhatsAppService {
     const replied = [];
     for (const item of unread) {
       if (!item.lastMessage) continue;
+      if (isPhoneBlocked(item.phone, settings)) continue;
       const customer = findCustomer(item.phone);
       if (customer?.optedOut) continue;
 
@@ -652,6 +662,9 @@ class WhatsAppService {
       throw new Error("WhatsApp is not connected yet");
     }
     const phone = normalizePhone(rawPhone);
+    if (isPhoneBlocked(phone, getSettings())) {
+      throw new Error("This number is in your permanent Do-Not-Chat blocklist.");
+    }
     const customer = findCustomer(phone);
     if (!customer) throw new Error("Customer not found");
 
@@ -735,6 +748,9 @@ class WhatsAppService {
   }
 
   enqueueMessage({ phone, chatId: explicitChatId, text, images = [], reason = "automation", onSent, onError }) {
+    if (isPhoneBlocked(phone, getSettings())) {
+      return false;
+    }
     const customer = findCustomer(phone);
     const targetJid = normalizeJid(explicitChatId || customer?.chatId || phone);
     if (!targetJid || !text) return false;
@@ -762,6 +778,10 @@ class WhatsAppService {
         const job = this.queue.shift();
         try {
           const customer = findCustomer(job.phone);
+          if (isPhoneBlocked(job.phone, getSettings())) {
+            if (typeof job.onError === "function") await job.onError(new Error("Blocked number"));
+            continue;
+          }
           if (customer?.optedOut) {
             if (typeof job.onError === "function") await job.onError(new Error("Opted out"));
             continue;

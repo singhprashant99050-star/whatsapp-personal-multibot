@@ -1,7 +1,7 @@
 const path = require("path");
 const express = require("express");
 const QRCode = require("qrcode");
-const { PORT, DATA_DIR, getSettings, updateSettings } = require("./config");
+const { PORT, DATA_DIR, getSettings, updateSettings, normalizeBlockedNumbers } = require("./config");
 const cloudStore = require("./cloudStore");
 const {
   listCustomers,
@@ -264,6 +264,14 @@ app.post("/api/settings", (req, res) => {
   const body = { ...(req.body || {}) };
   if (body.geminiApiKey === "***configured***") delete body.geminiApiKey;
   if (body.groqApiKey === "***configured***") delete body.groqApiKey;
+  if (body.blockedNumbers !== undefined) {
+    const cc = body.defaultCountryCode || getSettings().defaultCountryCode || "91";
+    try {
+      body.blockedNumbers = normalizeBlockedNumbers(body.blockedNumbers, cc, { strict: true });
+    } catch (err) {
+      return res.status(400).json({ ok: false, error: err.message });
+    }
+  }
   const newPass = typeof body.dashboardPassword === "string" ? body.dashboardPassword.trim() : "";
   if (!newPass || newPass === "***configured***") {
     delete body.dashboardPassword;

@@ -6,6 +6,54 @@ const cloudStore = require("./cloudStore");
 const DATA_DIR = path.join(__dirname, "..", "data");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 
+const MAX_BLOCKED_NUMBERS = 20;
+const DEFAULT_BLOCKED_NUMBERS = ["919431305529", "917979068193"];
+
+function normalizeBlockedPhone(raw, defaultCountryCode = "91") {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) return `${defaultCountryCode}${digits}`;
+  if (digits.startsWith("0") && digits.length === 11) return `${defaultCountryCode}${digits.slice(1)}`;
+  return digits;
+}
+
+function normalizeBlockedNumbers(raw, defaultCountryCode = "91", { max = MAX_BLOCKED_NUMBERS, strict = false } = {}) {
+  const list = Array.isArray(raw)
+    ? raw
+    : String(raw || "")
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    const norm = normalizeBlockedPhone(item, defaultCountryCode);
+    if (!norm || norm.length < 7 || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(norm);
+    if (!strict && out.length >= max) break;
+  }
+  if (strict && out.length > max) {
+    throw new Error(`Maximum ${max} blocked numbers allowed (you entered ${out.length}).`);
+  }
+  return out;
+}
+
+function isPhoneBlocked(rawPhone, settings = {}) {
+  const blockedList = normalizeBlockedNumbers(
+    Array.isArray(settings?.blockedNumbers) ? settings.blockedNumbers : DEFAULT_BLOCKED_NUMBERS,
+    settings?.defaultCountryCode || "91"
+  );
+  if (!blockedList.length) return false;
+  const digits = normalizeBlockedPhone(rawPhone, settings?.defaultCountryCode || "91");
+  if (!digits) return false;
+  const tail10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  return blockedList.some((b) => {
+    const bTail10 = b.length >= 10 ? b.slice(-10) : b;
+    return b === digits || (tail10.length === 10 && bTail10 === tail10);
+  });
+}
+
 const DEFAULT_SETTINGS = {
   botMode: (process.env.BOT_MODE || "personal").toLowerCase(),
   ownerName: process.env.OWNER_NAME || "Prashant",
@@ -34,6 +82,11 @@ const DEFAULT_SETTINGS = {
   welcomeOnVisit: false,
   ownerTakeoverCooldownMinutes: 0,
   monthEndReminderHour: 11,
+  blockedNumbers: normalizeBlockedNumbers(
+    process.env.BLOCKED_NUMBERS
+      ? `${DEFAULT_BLOCKED_NUMBERS.join(",")},${process.env.BLOCKED_NUMBERS}`
+      : DEFAULT_BLOCKED_NUMBERS
+  ),
   reviewMessageTemplate:
     "Hi {name}! 🙏 Thank you for dining with *{restaurant}*! We hope you loved the food. 😊\n\nIf you have 30 seconds, we'd really appreciate a quick Google Review:\n{reviewUrl}\n\nHope to see you again soon! 🍽️",
   monthEndMessageTemplate:
@@ -55,6 +108,14 @@ function getSettings() {
   try {
     const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
     const merged = { ...DEFAULT_SETTINGS, ...saved };
+    if (!Array.isArray(saved.blockedNumbers)) {
+      merged.blockedNumbers = [...DEFAULT_SETTINGS.blockedNumbers];
+    } else {
+      merged.blockedNumbers = normalizeBlockedNumbers(
+        saved.blockedNumbers,
+        merged.defaultCountryCode || "91"
+      );
+    }
     if (merged.geminiModel === "gemini-3.8-flash" || merged.geminiModel === "gemini-3.5-flash-lite") {
       merged.geminiModel = "gemini-2.5-flash-lite";
     }
@@ -93,7 +154,10 @@ function detectBrowserExecutable() {
 module.exports = {
   DATA_DIR,
   PORT: Number(process.env.PORT || 3000),
+  MAX_BLOCKED_NUMBERS,
   getSettings,
   updateSettings,
-  detectBrowserExecutable
+  detectBrowserExecutable,
+  normalizeBlockedNumbers,
+  isPhoneBlocked
 };
