@@ -412,6 +412,8 @@
         </div>
         <label for="setPersonalPrompt">Owner Profile &amp; Custom Prompt (Who you are, what you do, how the bot should talk)</label>
         <textarea id="setPersonalPrompt" style="min-height:80px;" placeholder="Describe yourself, your work/business, hobbies, and how the bot should represent you..."></textarea>
+        <label for="setBlockedNumbers">Blocked Numbers — Never Chat (<span id="blockedCountLabel">0 / 20</span>, paste comma or newline separated)</label>
+        <textarea id="setBlockedNumbers" style="min-height:68px;" placeholder="Paste up to 20 numbers (e.g. 9431305529, 7979068193)"></textarea>
         <div class="row-actions">
           <button type="submit">Save Settings</button>
         </div>
@@ -677,6 +679,10 @@
       document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
       document.getElementById("setGroqKey").value = settings.groqApiKey || "";
       document.getElementById("setPersonalPrompt").value = settings.personalSystemPrompt || "";
+      document.getElementById("setBlockedNumbers").value = Array.isArray(settings.blockedNumbers)
+        ? settings.blockedNumbers.join(", ")
+        : "";
+      updateBlockedCountLabel();
     }
 
     document.getElementById("chatTestBtn").addEventListener("click", async () => {
@@ -696,10 +702,42 @@
       }
     });
 
+    function parseBlockedListPreview(raw) {
+      const out = [];
+      const seen = new Set();
+      for (const part of String(raw || "").split(/[\n,;]+/)) {
+        const digits = part.replace(/\D/g, "");
+        if (digits.length < 7) continue;
+        const norm = digits.length === 10 ? `91${digits}` : digits.startsWith("0") && digits.length === 11 ? `91${digits.slice(1)}` : digits;
+        if (!seen.has(norm)) {
+          seen.add(norm);
+          out.push(norm);
+        }
+      }
+      return out;
+    }
+
+    function updateBlockedCountLabel() {
+      const el = document.getElementById("blockedCountLabel");
+      const box = document.getElementById("setBlockedNumbers");
+      if (!el || !box) return;
+      const count = parseBlockedListPreview(box.value).length;
+      el.textContent = `${count} / 20`;
+      el.style.color = count > 20 ? "#f87171" : "";
+    }
+
+    document.getElementById("setBlockedNumbers").addEventListener("input", updateBlockedCountLabel);
+
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const msg = document.getElementById("settingsMsg");
       try {
+        const blockedList = parseBlockedListPreview(document.getElementById("setBlockedNumbers").value);
+        if (blockedList.length > 20) {
+          msg.className = "msg err";
+          msg.textContent = `Maximum 20 blocked numbers allowed (currently ${blockedList.length}).`;
+          return;
+        }
         const payload = {
           botMode: "personal",
           autoReplyEnabled: document.getElementById("setAutoReply").value === "true",
@@ -707,7 +745,8 @@
           aiProvider: document.getElementById("setAiProvider").value,
           geminiApiKey: document.getElementById("setGeminiKey").value,
           groqApiKey: document.getElementById("setGroqKey").value,
-          personalSystemPrompt: document.getElementById("setPersonalPrompt").value.trim()
+          personalSystemPrompt: document.getElementById("setPersonalPrompt").value.trim(),
+          blockedNumbers: document.getElementById("setBlockedNumbers").value
         };
         const newPass = document.getElementById("setDashboardPassword").value.trim();
         if (newPass) payload.dashboardPassword = newPass;
