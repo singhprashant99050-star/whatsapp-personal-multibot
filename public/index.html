@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prashant — Personal WhatsApp Desk</title>
+  <title>CHATKARA — Restaurant WhatsApp Console</title>
   <style>
     :root {
-      --bg: #0b0c0e;
-      --surface: #14161b;
-      --surface-2: #1b1e25;
-      --border: #272b36;
-      --text: #f4f4f5;
-      --muted: #9ca3af;
-      --yellow: #eab308;
-      --yellow-hover: #facc15;
-      --yellow-soft: rgba(234, 179, 8, 0.14);
+      --bg: #060d19;
+      --surface: #0b1628;
+      --surface-2: #11223d;
+      --border: #1e3557;
+      --text: #eef4ff;
+      --muted: #8ea4c8;
+      --blue: #2563eb;
+      --blue-hover: #3b82f6;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
       --green: #16a34a;
       --red: #dc2626;
     }
@@ -36,47 +37,16 @@
       align-items: center;
       gap: 12px;
     }
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
     .brand-title {
       margin: 0;
       font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.01em;
-      color: var(--text);
     }
     .brand-sub {
       margin: 2px 0 0;
       font-size: 12px;
       color: var(--muted);
-    }
-    .nav-tabs {
-      display: flex;
-      gap: 6px;
-      background: var(--bg);
-      padding: 4px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    .nav-tab {
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      color: var(--muted);
-    }
-    .nav-tab.active {
-      background: var(--yellow);
-      color: #0b0c0e;
-    }
-    .nav-tab:not(.active):hover {
-      color: var(--text);
-      background: var(--surface-2);
     }
     .header-controls {
       display: flex;
@@ -94,11 +64,22 @@
       color: var(--text);
     }
     .status-pill.ready { background: rgba(22, 163, 74, 0.18); border-color: #16a34a; color: #4ade80; }
-    .status-pill.qr { background: var(--yellow-soft); border-color: var(--yellow); color: var(--yellow-hover); }
+    .status-pill.qr { background: rgba(56, 189, 248, 0.14); border-color: var(--sky); color: var(--sky); }
     .status-pill.error { background: rgba(220, 38, 38, 0.18); border-color: #dc2626; color: #fca5a5; }
+    .checkin-link {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: var(--sky);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .checkin-link:hover { border-color: var(--sky); }
 
     .container {
-      max-width: 1140px;
+      max-width: 1180px;
       margin: 24px auto;
       padding: 0 18px 48px;
       display: grid;
@@ -112,7 +93,7 @@
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 3px solid var(--yellow);
+      border-left: 3px solid var(--sky);
       border-radius: 10px;
       padding: 16px 18px;
     }
@@ -120,7 +101,7 @@
       font-size: 24px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      color: var(--yellow-hover);
+      color: var(--sky);
     }
     .stat-label {
       font-size: 12px;
@@ -142,8 +123,7 @@
       margin: 0 0 12px;
       font-size: 15px;
       font-weight: 700;
-      letter-spacing: 0.01em;
-      color: #fafafa;
+      color: #f8fafc;
       border-bottom: 1px solid var(--border);
       padding-bottom: 10px;
     }
@@ -151,7 +131,7 @@
       display: block;
       font-size: 12px;
       font-weight: 600;
-      color: #d4d4d8;
+      color: #cbd5e1;
       margin: 10px 0 5px;
     }
     input, textarea, select {
@@ -166,7 +146,7 @@
       outline: none;
     }
     input:focus, textarea:focus, select:focus {
-      border-color: var(--yellow);
+      border-color: var(--sky);
     }
     textarea { min-height: 76px; resize: vertical; }
     button {
@@ -177,18 +157,14 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      background: var(--yellow);
-      color: #0b0c0e;
+      background: var(--blue);
+      color: #fff;
     }
-    button:hover { background: var(--yellow-hover); }
+    button:hover { background: var(--blue-hover); }
     button.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    button.secondary:hover { background: #262a35; }
+    button.secondary:hover { background: #162b4d; }
     button.outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
     button.outline:hover { background: var(--surface-2); }
-    button.btn-on { background: #16a34a; color: #fff; }
-    button.btn-on:hover { background: #15803d; }
-    button.btn-off { background: #dc2626; color: #fff; }
-    button.btn-off:hover { background: #b91c1c; }
 
     .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .qr-box {
@@ -196,7 +172,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 216px;
+      min-height: 220px;
       border: 1px dashed var(--border);
       border-radius: 8px;
       padding: 16px;
@@ -204,7 +180,7 @@
       background: var(--bg);
     }
     .qr-box img {
-      max-width: 230px;
+      max-width: 215px;
       border-radius: 8px;
       background: #fff;
       padding: 10px;
@@ -233,8 +209,10 @@
       font-weight: 700;
       background: var(--surface-2);
       border: 1px solid var(--border);
-      color: var(--yellow-hover);
+      color: var(--sky);
     }
+    .badge.green { background: rgba(22, 163, 74, 0.18); border-color: #16a34a; color: #4ade80; }
+    .badge.orange { background: rgba(245, 158, 11, 0.16); border-color: var(--amber); color: #fbbf24; }
     .chat-box {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -244,7 +222,7 @@
       margin-top: 10px;
       white-space: pre-wrap;
       font-size: 13px;
-      color: #e4e4e7;
+      color: #e2e8f0;
     }
     .offer-photo-drop {
       margin-top: 6px;
@@ -313,132 +291,237 @@
       border-radius: 6px;
       border: 1px solid var(--border);
     }
+    .launcher-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+    }
+    .launcher-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .launcher-btn:hover {
+      background: #162b4d;
+      border-color: var(--sky);
+    }
+    .launcher-btn.is-open {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--sky);
+      color: var(--sky);
+    }
+    .launcher-btn .chev {
+      font-size: 11px;
+      opacity: 0.85;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .panel-head h2 {
+      margin: 0;
+      border: none;
+      padding: 0;
+    }
+    .panel-section[hidden],
+    .sub-box[hidden] {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-group">
-      <div>
-        <h1 class="brand-title">Prashant WhatsApp Desk</h1>
-        <p class="brand-sub">Personal Messaging Control • English, Hinglish &amp; Hindi AI</p>
-      </div>
-      <nav class="nav-tabs" aria-label="Workspace navigation">
-        <a href="/" class="nav-tab active">Personal Desk</a>
-        <a href="/bots" class="nav-tab">Multi-User Bots</a>
-      </nav>
+    <div>
+      <h1 id="headerBrandTitle" class="brand-title">CHATKARA — WhatsApp Operations</h1>
+      <p id="headerBrandSub" class="brand-sub">Customer Capture • Auto Google Review • Offer Broadcast • Month-End Reminders</p>
     </div>
     <div class="header-controls">
+      <a id="businessesNavLink" href="/businesses" class="checkin-link">🏢 Businesses</a>
       <span id="cloudPill" class="status-pill">Checking storage...</span>
-      <span id="headerBotStatusPill" class="status-pill ready">Bot: ON</span>
-      <button type="button" id="botOnBtn" class="btn-on" style="padding:6px 12px; font-size:12px;">ON</button>
-      <button type="button" id="botOffBtn" class="btn-off" style="padding:6px 12px; font-size:12px;">OFF</button>
+      <button type="button" id="headerBotToggleBtn" class="status-pill ready" style="cursor:pointer;">Chatbot: ON</button>
+      <a id="checkinNavLink" href="/checkin" target="_blank" class="checkin-link">Table Check-In ↗</a>
       <span id="waStatusPill" class="status-pill">Connecting...</span>
       <button type="button" id="lockSiteBtn" class="outline" style="padding:6px 12px; font-size:12px;">🔒 Lock</button>
     </div>
   </header>
 
   <main class="container">
-    <section class="stats-grid" aria-label="Personal Summary">
-      <div class="stat-card"><div class="stat-val" id="statCustomers">0</div><div class="stat-label">Total Chat Contacts</div></div>
-      <div class="stat-card"><div class="stat-val" id="statBotState">ON</div><div class="stat-label">Personal Auto-Reply</div></div>
-      <div class="stat-card"><div class="stat-val" id="statAiEngine">Ready</div><div class="stat-label">Response Engine</div></div>
+    <section class="stats-grid" aria-label="Summary metrics">
+      <div class="stat-card"><div class="stat-val" id="statCustomers">0</div><div class="stat-label">Saved Customers</div></div>
+      <div class="stat-card"><div class="stat-val" id="statPendingReviews">0</div><div class="stat-label">Pending Google Reviews</div></div>
+      <div class="stat-card"><div class="stat-val" id="statSentReviews">0</div><div class="stat-label">Review Links Sent</div></div>
+      <div class="stat-card"><div class="stat-val" id="statDishes">0</div><div class="stat-label">Menu Dishes (Loaded)</div></div>
     </section>
 
-    <section class="two-col">
-      <div class="card">
-        <h2>1. WhatsApp Connection</h2>
-        <div class="qr-box" id="qrBox">
-          <p style="color:var(--muted); font-size:13px;">Loading WhatsApp status...</p>
-        </div>
-        <div id="pairingBox" class="pairing-box">
-          <strong style="font-size:12px; color:#e4e4e7;">Can't scan QR? Link using an 8-digit pairing code:</strong>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <input id="pairingPhoneInput" type="tel" placeholder="Your number (e.g. 8210493950)" style="flex:1;" />
-            <button type="button" id="getPairingCodeBtn">Get Code</button>
-          </div>
-          <div id="pairingCodeResult" style="margin-top:8px; font-size:13px; font-weight:700; color:var(--yellow-hover);"></div>
-          <div class="row-actions" style="margin-top:10px;">
-            <button type="button" id="openVisibleChromeBtn" class="secondary">New QR / Reconnect</button>
-            <button type="button" id="resetWaSessionBtn" class="outline" style="color:#fca5a5; border-color:rgba(220,38,38,0.45);">Logout / Reset</button>
-          </div>
-        </div>
-        <div class="row-actions" id="connectedActionsRow" style="margin-top:12px; display:none;">
-          <button type="button" id="logoutConnectedBtn" class="btn-off">Logout WhatsApp</button>
-        </div>
+    <section class="card" aria-label="Dashboard Sections">
+      <div class="panel-head" style="margin-bottom:10px; padding-bottom:8px;">
+        <h2>Controls &amp; Automation Tools (Click a button to open)</h2>
+        <span style="font-size:12px; color:var(--muted);">Compact mode</span>
       </div>
-
-      <div class="card">
-        <h2>2. Test Personal Reply</h2>
-        <p style="font-size:12px; color:var(--muted); margin-top:0;">
-          Preview instant replies matching the sender's language (English, Hinglish, or Hindi).
-        </p>
-        <label for="chatTestName">Contact / Friend Name</label>
-        <input id="chatTestName" type="text" value="Rahul" />
-        <label for="chatTestInput">Sample Message</label>
-        <input id="chatTestInput" type="text" placeholder="e.g. Hello Prashant, how are you?" />
-        <div class="row-actions">
-          <button type="button" id="chatTestBtn">Test Reply</button>
-        </div>
-        <div class="chat-box" id="chatTestOutput">Reply will appear here...</div>
+      <div class="launcher-grid">
+        <button type="button" class="launcher-btn" data-panel-target="panelVisit" aria-expanded="false">
+          <span>📝 Log Customer Visit</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelOffers" aria-expanded="false">
+          <span>🎁 Offers &amp; Photos</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelVip" aria-expanded="false">
+          <span>👑 VIP Customers</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelCelebrations" aria-expanded="false">
+          <span>🎂 Birthday &amp; Anniversary</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelConnection" aria-expanded="false">
+          <span>📱 WhatsApp &amp; Table QR</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelTestReply" aria-expanded="false">
+          <span>🧪 Test Menu &amp; Reply</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelSettings" aria-expanded="false">
+          <span>⚙️ Settings &amp; Blocklist</span><span class="chev">Open ▾</span>
+        </button>
+        <button type="button" class="launcher-btn" data-panel-target="panelCustomersLogs" aria-expanded="false">
+          <span>👥 Customers &amp; Logs</span><span class="chev">Open ▾</span>
+        </button>
       </div>
     </section>
 
-    <section class="card">
-      <h2>3. Settings &amp; Dashboard Password</h2>
-      <form id="settingsForm">
+    <section id="panelConnection" class="card panel-section" hidden>
+      <div class="panel-head">
+        <h2>WhatsApp Connection &amp; Table QR</h2>
+        <button type="button" class="outline" data-panel-close="panelConnection" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+      </div>
+      <div class="qr-box" id="qrBox">
+        <p style="color:var(--muted); font-size:13px;">Loading WhatsApp status...</p>
+      </div>
+      <div id="pairingBox" class="pairing-box">
+        <strong style="font-size:12px; color:#e2e8f0;">Can't scan QR? Link using an 8-digit pairing code:</strong>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <input id="pairingPhoneInput" type="tel" placeholder="Your WhatsApp number (e.g. 9308753934)" style="flex:1;" />
+          <button type="button" id="getPairingCodeBtn">Get Code</button>
+        </div>
+        <div id="pairingCodeResult" style="margin-top:8px; font-size:13px; font-weight:700; color:var(--sky);"></div>
+        <div class="row-actions" style="margin-top:10px;">
+          <button type="button" id="openVisibleChromeBtn" class="secondary">New QR / Reconnect</button>
+          <button type="button" id="resetWaSessionBtn" class="outline" style="color:#fca5a5; border-color:rgba(220,38,38,0.45);">Reset Session</button>
+        </div>
+      </div>
+      <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <strong style="font-size:13px;">Customer Check-In QR Code</strong>
+            <div id="checkinUrlText" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+          </div>
+          <img id="checkinQrImg" alt="Customer Check-in QR" style="width:78px; height:78px; background:#fff; padding:4px; border-radius:8px;" />
+        </div>
+      </div>
+    </section>
+
+    <section id="panelVisit" class="card panel-section" hidden>
+      <div class="panel-head">
+        <h2>Log Customer Visit (Auto Review Trigger)</h2>
+        <button type="button" class="outline" data-panel-close="panelVisit" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">
+        Enter the customer's number at billing/check-in to save them and automatically schedule a Google Review message.
+      </p>
+      <form id="visitForm">
         <div class="two-col">
           <div>
-            <label for="setAutoReply">Auto-Reply Status</label>
-            <select id="setAutoReply">
-              <option value="true">ON — Reply automatically to incoming messages</option>
-              <option value="false">OFF — Auto-reply completely disabled</option>
-            </select>
-            <label for="setOwnerName">Your Name (Owner Identity)</label>
-            <input id="setOwnerName" type="text" placeholder="Prashant" />
-            <label for="setDashboardPassword">Change Website Lock Password (Optional)</label>
-            <input id="setDashboardPassword" type="password" placeholder="Enter new password to change" />
+            <label for="visitName">Customer Name</label>
+            <input id="visitName" type="text" placeholder="e.g. Rahul Sharma" required />
+            <label for="visitPhone">WhatsApp Number</label>
+            <input id="visitPhone" type="tel" placeholder="e.g. 9876543210" required />
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:12px; color:#fbbf24;">
+              <input id="visitIsVip" type="checkbox" style="width:auto; margin:0;" />
+              <span>👑 Mark as VIP Customer (Owner-only — sends VIP WhatsApp message)</span>
+            </label>
           </div>
           <div>
-            <label for="setAiProvider">AI Model Provider</label>
-            <select id="setAiProvider">
-              <option value="gemini">Google Gemini (Free Tier)</option>
-              <option value="groq">Groq Llama 3 (Free Tier)</option>
-            </select>
-            <label for="setGeminiKey">Gemini API Key</label>
-            <input id="setGeminiKey" type="password" placeholder="AQ... or AIza..." />
-            <label for="setGroqKey">Groq API Key (Optional)</label>
-            <input id="setGroqKey" type="password" placeholder="gsk_..." />
+            <label>Birthday — Month &amp; Date Only (Optional)</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:center;">
+              <select id="visitBirthMonth"><option value="">Month</option></select>
+              <select id="visitBirthDay"><option value="">Day</option></select>
+              <button type="button" class="outline" id="clearVisitBirthBtn" style="padding:8px 10px; font-size:11px;" title="Clear Birthday">✕ Clear</button>
+            </div>
+            <label>Anniversary — Month &amp; Date Only (Optional)</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:center;">
+              <select id="visitAnnivMonth"><option value="">Month</option></select>
+              <select id="visitAnnivDay"><option value="">Day</option></select>
+              <button type="button" class="outline" id="clearVisitAnnivBtn" style="padding:8px 10px; font-size:11px;" title="Clear Anniversary">✕ Clear</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div>
+                <label for="visitDiet">Food Preference</label>
+                <select id="visitDiet">
+                  <option value="">Any / Unknown</option>
+                  <option value="veg">Veg</option>
+                  <option value="nonveg">Non-Veg</option>
+                  <option value="both">Both</option>
+                </select>
+              </div>
+              <div>
+                <label for="visitDelay">Review after (mins)</label>
+                <input id="visitDelay" type="number" min="0" value="5" />
+              </div>
+            </div>
           </div>
         </div>
-        <label for="setPersonalPrompt">Owner Profile &amp; Custom Prompt (Who you are, what you do, how the bot should talk)</label>
-        <textarea id="setPersonalPrompt" style="min-height:80px;" placeholder="Describe yourself, your work/business, hobbies, and how the bot should represent you..."></textarea>
-        <label for="setBlockedNumbers">Blocked Numbers — Never Chat (<span id="blockedCountLabel">0 / 20</span>, paste comma or newline separated)</label>
-        <textarea id="setBlockedNumbers" style="min-height:68px;" placeholder="Paste up to 20 numbers (e.g. 9431305529, 7979068193)"></textarea>
         <div class="row-actions">
-          <button type="submit">Save Settings</button>
+          <button type="submit">Save Visit</button>
+          <button type="button" class="secondary" id="sendReviewNowBtn">Save &amp; Send Review Now</button>
         </div>
-        <div class="msg" id="settingsMsg"></div>
+        <div class="msg" id="visitMsg"></div>
       </form>
     </section>
 
-    <section class="two-col">
+    <section id="panelOffers" class="two-col panel-section" hidden>
       <div class="card">
-        <h2>4. Offers &amp; Broadcasts (Up to 4 Photos)</h2>
+        <div class="panel-head">
+          <h2>Create &amp; Broadcast Offer</h2>
+          <button type="button" class="outline" data-panel-close="panelOffers" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+        </div>
         <form id="offerForm">
           <label for="offerTitle">Offer Title</label>
-          <input id="offerTitle" type="text" placeholder="e.g. Special Launch Offer!" required />
+          <input id="offerTitle" type="text" placeholder="e.g. Weekend 20% Off on Biryani!" required />
           <label for="offerMsg">Offer Message</label>
-          <textarea id="offerMsg" placeholder="Write the offer details to send with your photos..." required></textarea>
+          <textarea id="offerMsg" placeholder="Get 20% off all Biryani & Thali orders this weekend!" required></textarea>
           <label for="offerValid">Valid Until (Optional)</label>
           <input id="offerValid" type="text" placeholder="e.g. Until Sunday 11 PM" />
-          <label for="offerPhotosInput">Offer Photos (Optional — up to 4 photos)</label>
-          <div class="offer-photo-drop">
+          <label for="offerSegment">Target Audience Segment</label>
+          <select id="offerSegment">
+            <option value="all">All Active Customers</option>
+            <option value="veg">Veg Lovers Only</option>
+            <option value="nonveg">Non-Veg Lovers Only</option>
+            <option value="vip">VIP Repeat Guests (3+ Visits)</option>
+            <option value="inactive">Inactive This Month</option>
+          </select>
+          <div class="row-actions" style="margin-top:10px;">
+            <button type="button" class="secondary" id="toggleOfferPhotosBtn" aria-expanded="false">📸 Add / Manage Photos (0 / 4) ▾</button>
+          </div>
+          <div id="offerPhotosSection" class="offer-photo-drop sub-box" hidden style="margin-top:10px;">
+            <label for="offerPhotosInput" style="margin-top:0;">Offer Photos (Optional — up to 4 photos)</label>
             <input id="offerPhotosInput" type="file" accept="image/*" multiple />
             <div id="offerPhotosCount" style="font-size:12px; color:var(--muted); margin-top:6px;">0 / 4 photos selected (sent along with offer message)</div>
             <div id="offerPhotosPreview" class="offer-photo-grid"></div>
           </div>
           <div class="row-actions">
-            <button type="submit">Save &amp; Broadcast to All</button>
+            <button type="submit">Save &amp; Broadcast</button>
             <button type="button" class="outline" id="saveOfferOnlyBtn">Save Only</button>
           </div>
           <div class="msg" id="offerStatusMsg"></div>
@@ -446,20 +529,200 @@
       </div>
       <div class="card">
         <h2>Saved Offers</h2>
-        <div id="savedOffersList" style="font-size:13px; color:var(--muted);">Loading offers...</div>
+        <div id="savedOffersList" style="margin-top:6px;"></div>
       </div>
     </section>
 
-    <section class="two-col">
+    <section id="panelVip" class="card panel-section" hidden>
+      <div class="panel-head">
+        <h2>👑 VIP Customers Console (Owner-Only)</h2>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span id="vipCountBadge" class="badge orange">0 VIPs</span>
+          <button type="button" class="outline" data-panel-close="panelVip" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+        </div>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">
+        Marking a guest as VIP automatically sends them the exclusive <em>"Welcome to the CHATKARA VIP Circle"</em> WhatsApp message. This section is visible only on the Owner Dashboard.
+      </p>
+      <form id="quickVipForm" style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; margin-bottom:14px;">
+        <div>
+          <label for="quickVipName" style="margin-top:0;">Guest Name</label>
+          <input id="quickVipName" type="text" placeholder="e.g. Amit Verma" required />
+        </div>
+        <div>
+          <label for="quickVipPhone" style="margin-top:0;">WhatsApp Number</label>
+          <input id="quickVipPhone" type="tel" placeholder="e.g. 9876543210" required />
+        </div>
+        <button type="submit">👑 Mark VIP &amp; Send Message</button>
+      </form>
+      <div class="msg" id="quickVipMsg" style="margin-bottom:10px;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Guest Name</th>
+              <th>WhatsApp Number</th>
+              <th>Visits</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="vipCustomersTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panelCelebrations" class="card panel-section" hidden>
+      <div class="panel-head">
+        <h2>🎂 Birthday, Anniversary &amp; Automated Campaigns</h2>
+        <button type="button" class="outline" data-panel-close="panelCelebrations" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">
+        Auto-runs daily at 10:00 AM (Birthday/Anniversary wishes &amp; 24h follow-ups) and month-end at 11:00 AM.
+      </p>
+      <div id="insightsBadges" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; font-size:12px;"></div>
+      <div id="topDishesBox" style="font-size:12px; color:var(--muted); margin-bottom:10px;"></div>
+      <div class="row-actions">
+        <button type="button" class="outline" id="previewCelebrationsBtn">Preview Birthdays/Anniv</button>
+        <button type="button" class="secondary" id="sendCelebrationsBtn">Send Wishes Now</button>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="outline" id="previewFollowupsBtn">Preview 24h Leads</button>
+        <button type="button" class="secondary" id="sendFollowupsBtn">Send Follow-ups</button>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="outline" id="previewMonthEndBtn">Preview Month-End</button>
+        <button type="button" id="sendMonthEndBtn">Send Month-End Now</button>
+      </div>
+      <div class="chat-box" id="monthEndPreviewBox">Click any Preview button above to inspect upcoming wishes, leads, or inactive customers...</div>
+    </section>
+
+    <section id="panelTestReply" class="card panel-section" hidden>
+      <div class="panel-head">
+        <h2>Test Menu &amp; Booking Reply</h2>
+        <button type="button" class="outline" data-panel-close="panelTestReply" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">
+        Test instant AI replies using your loaded restaurant menu items and prices.
+      </p>
+      <label for="chatTestInput">Sample Customer Message</label>
+      <input id="chatTestInput" type="text" placeholder="e.g. How much is Paneer Butter Masala? Any offers today?" />
+      <div class="row-actions">
+        <button type="button" id="chatTestBtn">Test Reply</button>
+      </div>
+      <div class="chat-box" id="chatTestOutput">Reply will appear here...</div>
+      <div id="tenantCatalogBox" style="display:none; margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+        <strong style="font-size:13px;">Business Menu / Services Catalog</strong>
+        <p style="font-size:12px; color:var(--muted); margin:4px 0 8px;">Add items/prices (1 per line: <code>Item Name - ₹250</code>) and optionally upload a PDF brochure/menu.</p>
+        <textarea id="catalogTextInput" placeholder="Haircut - ₹250&#10;Gold Facial - ₹999&#10;Category: Packages&#10;Bridal Package - ₹4999"></textarea>
+        <div class="row-actions" style="margin-top:8px;">
+          <button type="button" id="saveCatalogBtn">Save Items</button>
+          <input id="catalogPdfInput" type="file" accept="application/pdf" style="max-width:210px; font-size:12px;" />
+        </div>
+        <div class="msg" id="catalogMsg"></div>
+      </div>
+    </section>
+
+    <section id="panelSettings" class="card panel-section" hidden>
+      <div class="panel-head">
+        <h2 id="settingsHeading">Settings &amp; Dashboard Password</h2>
+        <button type="button" class="outline" data-panel-close="panelSettings" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+      </div>
+      <form id="settingsForm">
+        <div id="tenantIdentityFields" style="display:none;">
+          <label for="setBizName">Business Name</label>
+          <input id="setBizName" type="text" />
+          <label for="setBizLocation">Address / Google Maps URL</label>
+          <input id="setBizLocation" type="text" />
+          <label for="setBizPhone">Contact Number</label>
+          <input id="setBizPhone" type="text" />
+          <label for="setBizHours">Opening Hours</label>
+          <input id="setBizHours" type="text" />
+          <label for="setCustomWelcome">Custom First Welcome Message (Optional, supports {{name}} &amp; {{business}})</label>
+          <textarea id="setCustomWelcome" style="min-height:64px;" placeholder="Leave blank for smart auto-welcome"></textarea>
+        </div>
+        <label for="setAutoReply">Chatbot Auto-Reply (ON / OFF)</label>
+        <select id="setAutoReply">
+          <option value="true">ON — Reply automatically to customers</option>
+          <option value="false">OFF — Auto-reply disabled</option>
+        </select>
+        <label for="setBlockedNumbers">Blocked Numbers — Never Chat (<span id="blockedCountLabel">0 / 20</span>, paste comma or newline separated)</label>
+        <textarea id="setBlockedNumbers" style="min-height:68px;" placeholder="Paste up to 20 numbers (e.g. 9431305529, 7979068193)"></textarea>
+        <label for="setOwnerAlertPhone">Owner Alert WhatsApp Number (Instant Booking / Low Rating Alerts)</label>
+        <input id="setOwnerAlertPhone" type="tel" placeholder="e.g. 9308753934" />
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label for="setSmartReviewGate">Smart Review Filter</label>
+            <select id="setSmartReviewGate">
+              <option value="true">ON — Ask 1-5★ first (4-5★ → Google Link)</option>
+              <option value="false">OFF — Direct Google Review Link</option>
+            </select>
+          </div>
+          <div>
+            <label for="setInquiryFollowup">24h Lead Follow-up</label>
+            <select id="setInquiryFollowup">
+              <option value="true">ON — Send 1 gentle comeback</option>
+              <option value="false">OFF</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label for="setCelebrationDays">Birthday/Anniv Advance Days</label>
+            <input id="setCelebrationDays" type="number" min="0" max="14" value="3" />
+          </div>
+          <div>
+            <label for="setLoyaltyEvery">Loyalty Reward Every N Visits</label>
+            <input id="setLoyaltyEvery" type="number" min="0" max="50" value="5" />
+          </div>
+        </div>
+        <label for="setMissedCallKey">Missed-Call Webhook Secret Key (Optional)</label>
+        <input id="setMissedCallKey" type="text" placeholder="Set secret key for POST /api/webhooks/missed-call" />
+        <label for="setReviewUrl">Google Review Link</label>
+        <input id="setReviewUrl" type="url" placeholder="https://g.page/r/.../review" />
+        <div id="masterPasswordRow">
+          <label for="setDashboardPassword">Change Website Lock Password (Optional)</label>
+          <input id="setDashboardPassword" type="password" placeholder="Enter new password to change" />
+        </div>
+        <label for="setAiProvider">AI Model Provider</label>
+        <select id="setAiProvider">
+          <option value="gemini">Google Gemini (Free Tier)</option>
+          <option value="groq">Groq Llama 3 (Free Tier)</option>
+        </select>
+        <label for="setGeminiKey">Gemini API Key (Optional)</label>
+        <input id="setGeminiKey" type="password" placeholder="AQ... or AIza..." />
+        <label for="setGroqKey">Groq API Key (Optional)</label>
+        <input id="setGroqKey" type="password" placeholder="gsk_..." />
+        <div class="row-actions">
+          <button type="submit">Save Settings</button>
+        </div>
+        <div class="msg" id="settingsMsg"></div>
+      </form>
+    </section>
+
+    <section id="panelCustomersLogs" class="panel-section" hidden style="display:grid; gap:18px;">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
-          <h2 style="margin:0; border:none; padding:0;">Chat Contacts</h2>
-          <button type="button" class="outline" id="refreshBtn" style="padding:6px 12px; font-size:12px;">Refresh</button>
+        <div class="panel-head">
+          <h2>Saved Customers</h2>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="outline" id="refreshBtn" style="padding:5px 10px; font-size:12px;">Refresh</button>
+            <button type="button" class="outline" data-panel-close="panelCustomersLogs" style="padding:5px 10px; font-size:12px;">✕ Close</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Name</th><th>Number / ID</th><th>Last Activity</th></tr>
+              <tr>
+                <th>Name</th>
+                <th>WhatsApp Number</th>
+                <th>Visits</th>
+                <th>Birthday / Anniv</th>
+                <th>Pref / Rating</th>
+                <th>Last Visit</th>
+                <th>Google Review</th>
+                <th>Month Reminder</th>
+                <th>VIP Control</th>
+              </tr>
             </thead>
             <tbody id="customersTableBody"></tbody>
           </table>
@@ -467,7 +730,7 @@
       </div>
 
       <div class="card">
-        <h2>Recent Logs</h2>
+        <h2>Recent Automation Logs</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -481,6 +744,29 @@
   </main>
 
   <script>
+    const BIZ_MATCH = window.location.pathname.match(/^\/b\/([^/]+)(?:\/|$)/);
+    const BIZ_ID = BIZ_MATCH ? decodeURIComponent(BIZ_MATCH[1]) : "";
+    const API_BASE = BIZ_ID ? `/api/businesses/${encodeURIComponent(BIZ_ID)}` : "/api";
+    const LOGIN_URL = BIZ_ID ? `/b/${encodeURIComponent(BIZ_ID)}/login` : "/login";
+
+    if (BIZ_ID) {
+      const bizNav = document.getElementById("businessesNavLink");
+      if (bizNav) bizNav.style.display = "none";
+      const checkinNav = document.getElementById("checkinNavLink");
+      if (checkinNav) {
+        checkinNav.href = `/b/${encodeURIComponent(BIZ_ID)}/checkin`;
+        checkinNav.textContent = "Customer Check-In ↗";
+      }
+      const tenantCat = document.getElementById("tenantCatalogBox");
+      if (tenantCat) tenantCat.style.display = "block";
+      const idFields = document.getElementById("tenantIdentityFields");
+      if (idFields) idFields.style.display = "block";
+      const passRow = document.getElementById("masterPasswordRow");
+      if (passRow) passRow.style.display = "none";
+      const setHead = document.getElementById("settingsHeading");
+      if (setHead) setHead.textContent = "6. Business Profile & Settings";
+    }
+
     function esc(v) {
       return String(v ?? "")
         .replace(/&/g, "&amp;")
@@ -489,13 +775,20 @@
         .replace(/"/g, "&quot;");
     }
 
+    function resolveEndpoint(url) {
+      if (url.startsWith("/api/auth/")) return url;
+      if (url.startsWith("/api/")) return API_BASE + url.slice(4);
+      if (url === "/api") return API_BASE;
+      return url;
+    }
+
     async function api(url, options = {}) {
-      const res = await fetch(url, {
+      const res = await fetch(resolveEndpoint(url), {
         headers: { "Content-Type": "application/json" },
         ...options
       });
-      if (res.status === 401) {
-        window.location.href = "/login";
+      if (res.status === 401 || res.status === 403) {
+        window.location.href = LOGIN_URL;
         throw new Error("Authentication required");
       }
       const data = await res.json();
@@ -520,15 +813,22 @@
     async function loadDashboard() {
       let nextPollMs = 5000;
       try {
-        const [statusRes, custRes, logsRes, offersRes] = await Promise.all([
+        const [statusRes, custRes, logsRes, qrRes, offersRes] = await Promise.all([
           api("/api/status"),
           api("/api/customers"),
           api("/api/logs"),
+          api("/api/checkin-qr"),
           api("/api/offers")
         ]);
 
         const wa = statusRes.whatsapp;
         if (wa.status !== "ready") nextPollMs = 1500;
+
+        if (statusRes.businessName && BIZ_ID) {
+          document.title = `${statusRes.businessName} — WhatsApp Automation`;
+          const brandEl = document.getElementById("headerBrandTitle");
+          if (brandEl) brandEl.textContent = `${statusRes.businessName} — WhatsApp Operations`;
+        }
 
         const pill = document.getElementById("waStatusPill");
         pill.className = `status-pill ${wa.status === "ready" ? "ready" : wa.status === "qr" || wa.status === "authenticated" ? "qr" : wa.status === "error" ? "error" : ""}`;
@@ -549,33 +849,29 @@
             : "⚠️ Temp Storage";
         }
 
-        const botEnabled = statusRes.autoReplyEnabled !== false;
-        const botPill = document.getElementById("headerBotStatusPill");
-        botPill.className = `status-pill ${botEnabled ? "ready" : "error"}`;
-        botPill.textContent = botEnabled ? "Bot: ON" : "Bot: OFF";
-        document.getElementById("botOnBtn").style.opacity = botEnabled ? "1" : "0.5";
-        document.getElementById("botOffBtn").style.opacity = botEnabled ? "0.5" : "1";
-
         document.getElementById("statCustomers").textContent = statusRes.stats.totalCustomers;
-        document.getElementById("statBotState").textContent = botEnabled ? "ON" : "OFF";
-        document.getElementById("statAiEngine").textContent = statusRes.aiConfigured
-          ? `${statusRes.aiProvider.toUpperCase()} Ready`
-          : "Fallback Mode";
+        document.getElementById("statPendingReviews").textContent = statusRes.stats.pendingReviews;
+        document.getElementById("statSentReviews").textContent = statusRes.stats.reviewsSent;
+        document.getElementById("statDishes").textContent = statusRes.stats.totalDishes;
+
+        const botEnabled = statusRes.autoReplyEnabled !== false;
+        const botBtn = document.getElementById("headerBotToggleBtn");
+        botBtn.dataset.enabled = String(botEnabled);
+        botBtn.className = `status-pill ${botEnabled ? "ready" : "error"}`;
+        botBtn.textContent = botEnabled ? "Chatbot: ON" : "Chatbot: OFF";
 
         const qrBox = document.getElementById("qrBox");
         if (wa.status === "ready") {
           if (lastRenderedStatus !== "ready") {
-            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp Connected (${esc(wa.connectedPhone)})</div><p style="font-size:12px; color:var(--muted); margin:6px 0 0;">Personal Auto-Reply mode is active</p>`;
+            qrBox.innerHTML = `<div style="color:#4ade80; font-weight:700;">WhatsApp Connected (${esc(wa.connectedPhone)})</div><p style="font-size:12px; color:var(--muted); margin:6px 0 0;">Messages in queue: ${wa.queueLength}</p>`;
           }
           document.getElementById("pairingBox").style.display = "none";
-          document.getElementById("connectedActionsRow").style.display = "flex";
           lastRenderedQr = null;
         } else {
           document.getElementById("pairingBox").style.display = "block";
-          document.getElementById("connectedActionsRow").style.display = "none";
           if (wa.status === "authenticated") {
             if (lastRenderedStatus !== "authenticated") {
-              qrBox.innerHTML = `<div style="color:var(--yellow-hover); font-weight:700;">QR scanned — connecting...</div>`;
+              qrBox.innerHTML = `<div style="color:var(--sky); font-weight:700;">QR scanned — connecting...</div>`;
             }
           } else if (wa.qrDataUrl) {
             if (lastRenderedQr !== wa.qrDataUrl) {
@@ -594,12 +890,63 @@
             `Code: ${wa.pairingCode} (Linked Devices → Link with phone number instead)`;
         }
 
+        document.getElementById("checkinQrImg").src = qrRes.qrDataUrl;
+        document.getElementById("checkinUrlText").textContent = qrRes.checkinUrl;
+
+        const insightsEl = document.getElementById("insightsBadges");
+        const topDishesEl = document.getElementById("topDishesBox");
+        if (insightsEl && statusRes.analytics) {
+          const seg = statusRes.analytics.segments || {};
+          insightsEl.innerHTML = [
+            `<span class="badge green">Veg: ${seg.veg || 0}</span>`,
+            `<span class="badge orange">Non-Veg: ${seg.nonveg || 0}</span>`,
+            `<span class="badge">VIP (3+): ${seg.vip || 0}</span>`,
+            `<span class="badge">🎂 B'day: ${seg.withBirthday || 0}</span>`,
+            `<span class="badge">💐 Anniv: ${seg.withAnniversary || 0}</span>`,
+            seg.avgRating ? `<span class="badge green">⭐ Avg: ${seg.avgRating}/5 (${seg.ratedCount})</span>` : ""
+          ].filter(Boolean).join("");
+        }
+        if (topDishesEl && statusRes.analytics) {
+          const top = statusRes.analytics.topDishes || [];
+          topDishesEl.innerHTML = top.length
+            ? `<strong>Top Asked Dishes:</strong> ${top.map((d) => `${esc(d.name)} (${d.count})`).join(" • ")}`
+            : `<strong>Top Asked Dishes:</strong> Will populate automatically as customers chat.`;
+        }
+
+        const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        function fmtCelebration(val) {
+          if (!val) return "";
+          const m = String(val).match(/(?:\d{4}-)?(\d{2})-(\d{2})/);
+          if (!m) return esc(val);
+          const monthName = MONTHS_SHORT[Number(m[1]) - 1] || m[1];
+          return `${Number(m[2])} ${monthName}`;
+        }
+
         const tbody = document.getElementById("customersTableBody");
         tbody.innerHTML = custRes.customers.length
           ? custRes.customers
-              .map((c) => `<tr><td>${esc(c.name)}</td><td>+${esc(c.phone)}</td><td>${esc(fmtDate(c.lastVisitAt))}</td></tr>`)
+              .map(
+                (c) => `
+              <tr>
+                <td>${esc(c.name)} ${c.isVip ? '<span class="badge" style="border-color:#eab308;color:#facc15;">👑 VIP</span>' : (c.visitCount || 0) >= 3 ? '<span class="badge green">Regular</span>' : ""}</td>
+                <td>+${esc(c.phone)}</td>
+                <td>${c.visitCount || 0}</td>
+                <td>${c.birthday ? `🎂 ${fmtCelebration(c.birthday)} <button type="button" class="outline" style="padding:1px 5px;font-size:10px;color:#fca5a5;" onclick="clearCustomerDate('${esc(c.phone)}','birthday')" title="Remove Birthday">✕</button>` : ""}${c.birthday && c.anniversary ? "<br>" : ""}${c.anniversary ? `💐 ${fmtCelebration(c.anniversary)} <button type="button" class="outline" style="padding:1px 5px;font-size:10px;color:#fca5a5;" onclick="clearCustomerDate('${esc(c.phone)}','anniversary')" title="Remove Anniversary">✕</button>` : ""}${!c.birthday && !c.anniversary ? "—" : ""}</td>
+                <td>${c.dietPreference ? `<span class="badge">${esc(c.dietPreference)}</span>` : "—"}${c.rating ? ` <span class="badge green">${c.rating}★</span>` : ""}</td>
+                <td>${esc(fmtDate(c.lastVisitAt))}</td>
+                <td>${
+                  c.reviewSentAt
+                    ? '<span class="badge green">Sent</span>'
+                    : c.reviewDueAt
+                    ? `<span class="badge orange">Scheduled (${esc(fmtDate(c.reviewDueAt))})</span>`
+                    : "—"
+                }</td>
+                <td>${esc(c.lastMonthReminderSent || "—")}</td>
+                <td><button type="button" class="${c.isVip ? "secondary" : "outline"}" style="padding:4px 9px;font-size:11px;${c.isVip ? "border-color:#eab308;color:#facc15;" : ""}" onclick="toggleCustomerVip('${esc(c.phone)}', ${!c.isVip})">${c.isVip ? "👑 VIP ✓" : "★ Make VIP"}</button></td>
+              </tr>`
+              )
               .join("")
-          : '<tr><td colspan="3" style="color:var(--muted);">No chat contacts saved yet.</td></tr>';
+          : '<tr><td colspan="9" style="color:var(--muted);">No customers saved yet.</td></tr>';
 
         const logsBody = document.getElementById("logsTableBody");
         logsBody.innerHTML = logsRes.logs
@@ -607,6 +954,31 @@
             (l) => `<tr><td>${esc(fmtDate(l.at))}</td><td><span class="badge">${esc(l.type)}</span></td><td>${esc(l.summary)}</td></tr>`
           )
           .join("");
+
+        const vipBody = document.getElementById("vipCustomersTableBody");
+        const vipBadge = document.getElementById("vipCountBadge");
+        const vipList = custRes.customers.filter((c) => c.isVip);
+        if (vipBadge) vipBadge.textContent = `${vipList.length} VIP${vipList.length === 1 ? "" : "s"}`;
+        if (vipBody) {
+          const orderedVipCandidates = [
+            ...vipList,
+            ...custRes.customers.filter((c) => !c.isVip).slice(0, 15)
+          ];
+          vipBody.innerHTML = orderedVipCandidates.length
+            ? orderedVipCandidates
+                .map(
+                  (c) => `
+                <tr>
+                  <td>${esc(c.name)}</td>
+                  <td>+${esc(c.phone)}</td>
+                  <td>${c.visitCount || 0}</td>
+                  <td>${c.isVip ? '<span class="badge orange">👑 VIP Guest</span>' : '<span class="badge">Standard</span>'}</td>
+                  <td><button type="button" class="${c.isVip ? "secondary" : "outline"}" style="padding:4px 9px;font-size:11px;${c.isVip ? "border-color:#eab308;color:#facc15;" : ""}" onclick="toggleCustomerVip('${esc(c.phone)}', ${!c.isVip})">${c.isVip ? "Remove VIP" : "👑 Make VIP"}</button></td>
+                </tr>`
+                )
+                .join("")
+            : '<tr><td colspan="5" style="color:var(--muted);">No VIP guests marked yet.</td></tr>';
+        }
 
         renderSavedOffers(offersRes.offers || []);
       } catch (err) {
@@ -616,21 +988,9 @@
       }
     }
 
-    async function setBotEnabled(enabled) {
-      await api("/api/settings", {
-        method: "POST",
-        body: JSON.stringify({ botMode: "personal", autoReplyEnabled: enabled })
-      });
-      document.getElementById("setAutoReply").value = String(enabled);
-      loadDashboard();
-    }
-
-    document.getElementById("botOnBtn").addEventListener("click", () => setBotEnabled(true));
-    document.getElementById("botOffBtn").addEventListener("click", () => setBotEnabled(false));
-
     document.getElementById("lockSiteBtn").addEventListener("click", async () => {
       await fetch("/api/auth/logout", { method: "POST" });
-      window.location.href = "/login";
+      window.location.href = LOGIN_URL;
     });
 
     document.getElementById("getPairingCodeBtn").addEventListener("click", async () => {
@@ -658,7 +1018,7 @@
       loadDashboard();
     });
 
-    async function resetAndLogout() {
+    document.getElementById("resetWaSessionBtn").addEventListener("click", async () => {
       lastRenderedQr = null;
       lastRenderedStatus = null;
       await api("/api/whatsapp/restart", {
@@ -666,106 +1026,142 @@
         body: JSON.stringify({ headless: true, clearSession: true })
       });
       loadDashboard();
-    }
-
-    document.getElementById("resetWaSessionBtn").addEventListener("click", resetAndLogout);
-    document.getElementById("logoutConnectedBtn").addEventListener("click", resetAndLogout);
+    });
 
     async function loadSettings() {
       const { settings } = await api("/api/settings");
       document.getElementById("setAutoReply").value = String(settings.autoReplyEnabled !== false);
-      document.getElementById("setOwnerName").value = settings.ownerName || "Prashant";
-      document.getElementById("setAiProvider").value = settings.aiProvider || "gemini";
-      document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
-      document.getElementById("setGroqKey").value = settings.groqApiKey || "";
-      document.getElementById("setPersonalPrompt").value = settings.personalSystemPrompt || "";
       document.getElementById("setBlockedNumbers").value = Array.isArray(settings.blockedNumbers)
         ? settings.blockedNumbers.join(", ")
         : "";
       updateBlockedCountLabel();
+      document.getElementById("setOwnerAlertPhone").value = settings.ownerAlertPhone || "";
+      document.getElementById("setSmartReviewGate").value = String(settings.smartReviewGateEnabled !== false);
+      document.getElementById("setInquiryFollowup").value = String(settings.inquiryFollowupEnabled !== false);
+      document.getElementById("setCelebrationDays").value = String(settings.celebrationAdvanceDays ?? 3);
+      document.getElementById("setLoyaltyEvery").value = String(settings.loyaltyMilestoneEvery ?? 5);
+      document.getElementById("setMissedCallKey").value = settings.missedCallWebhookKey || "";
+      document.getElementById("setReviewUrl").value = settings.googleReviewUrl || "";
+      document.getElementById("setAiProvider").value = settings.aiProvider || "gemini";
+      document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
+      document.getElementById("setGroqKey").value = settings.groqApiKey || "";
+      if (BIZ_ID) {
+        document.getElementById("setBizName").value = settings.restaurantName || "";
+        document.getElementById("setBizLocation").value = settings.restaurantLocation || "";
+        document.getElementById("setBizPhone").value = settings.restaurantPhone || "";
+        document.getElementById("setBizHours").value = settings.restaurantHours || "";
+        document.getElementById("setCustomWelcome").value = settings.customWelcomeMessage || "";
+        try {
+          const cat = await api("/api/catalog");
+          if (Array.isArray(cat.previewLines) && cat.previewLines.length) {
+            document.getElementById("catalogTextInput").value = cat.previewLines.join("\n");
+          }
+        } catch {}
+      }
     }
 
-    document.getElementById("chatTestBtn").addEventListener("click", async () => {
-      const out = document.getElementById("chatTestOutput");
-      const text = document.getElementById("chatTestInput").value.trim();
-      const name = document.getElementById("chatTestName").value.trim() || "Rahul";
-      if (!text) return;
-      out.textContent = "Processing...";
-      try {
-        const res = await api("/api/chat/test", {
-          method: "POST",
-          body: JSON.stringify({ message: text, name })
-        });
-        out.textContent = `${res.reply}\n\n[Engine: ${res.engine}]`;
-      } catch (err) {
-        out.textContent = `Error: ${err.message}`;
-      }
+    document.getElementById("headerBotToggleBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("headerBotToggleBtn");
+      const currentlyOn = btn.dataset.enabled !== "false";
+      const next = !currentlyOn;
+      await api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({ autoReplyEnabled: next })
+      });
+      document.getElementById("setAutoReply").value = String(next);
+      loadDashboard();
     });
 
-    function parseBlockedListPreview(raw) {
-      const out = [];
-      const seen = new Set();
-      for (const part of String(raw || "").split(/[\n,;]+/)) {
-        const digits = part.replace(/\D/g, "");
-        if (digits.length < 7) continue;
-        const norm = digits.length === 10 ? `91${digits}` : digits.startsWith("0") && digits.length === 11 ? `91${digits.slice(1)}` : digits;
-        if (!seen.has(norm)) {
-          seen.add(norm);
-          out.push(norm);
-        }
+    const VISIT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    function fillMonthDaySelects(mEl, dEl) {
+      if (!mEl || !dEl) return;
+      VISIT_MONTHS.forEach((name, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx + 1).padStart(2, "0");
+        opt.textContent = name;
+        mEl.appendChild(opt);
+      });
+      for (let d = 1; d <= 31; d += 1) {
+        const opt = document.createElement("option");
+        opt.value = String(d).padStart(2, "0");
+        opt.textContent = String(d);
+        dEl.appendChild(opt);
       }
-      return out;
     }
+    fillMonthDaySelects(document.getElementById("visitBirthMonth"), document.getElementById("visitBirthDay"));
+    fillMonthDaySelects(document.getElementById("visitAnnivMonth"), document.getElementById("visitAnnivDay"));
 
-    function updateBlockedCountLabel() {
-      const el = document.getElementById("blockedCountLabel");
-      const box = document.getElementById("setBlockedNumbers");
-      if (!el || !box) return;
-      const count = parseBlockedListPreview(box.value).length;
-      el.textContent = `${count} / 20`;
-      el.style.color = count > 20 ? "#f87171" : "";
-    }
+    document.getElementById("clearVisitBirthBtn").addEventListener("click", () => {
+      document.getElementById("visitBirthMonth").value = "";
+      document.getElementById("visitBirthDay").value = "";
+    });
+    document.getElementById("clearVisitAnnivBtn").addEventListener("click", () => {
+      document.getElementById("visitAnnivMonth").value = "";
+      document.getElementById("visitAnnivDay").value = "";
+    });
 
-    document.getElementById("setBlockedNumbers").addEventListener("input", updateBlockedCountLabel);
-
-    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("settingsMsg");
+    async function toggleCustomerVip(phone, makeVip) {
       try {
-        const blockedList = parseBlockedListPreview(document.getElementById("setBlockedNumbers").value);
-        if (blockedList.length > 20) {
-          msg.className = "msg err";
-          msg.textContent = `Maximum 20 blocked numbers allowed (currently ${blockedList.length}).`;
-          return;
-        }
-        const payload = {
-          botMode: "personal",
-          autoReplyEnabled: document.getElementById("setAutoReply").value === "true",
-          ownerName: document.getElementById("setOwnerName").value.trim() || "Prashant",
-          aiProvider: document.getElementById("setAiProvider").value,
-          geminiApiKey: document.getElementById("setGeminiKey").value,
-          groqApiKey: document.getElementById("setGroqKey").value,
-          personalSystemPrompt: document.getElementById("setPersonalPrompt").value.trim(),
-          blockedNumbers: document.getElementById("setBlockedNumbers").value
-        };
-        const newPass = document.getElementById("setDashboardPassword").value.trim();
-        if (newPass) payload.dashboardPassword = newPass;
+        await api(`/api/customers/${encodeURIComponent(phone)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isVip: Boolean(makeVip) })
+        });
+        loadDashboard();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
 
-        await api("/api/settings", {
-          method: "POST",
+    async function clearCustomerDate(phone, field) {
+      try {
+        const payload = field === "anniversary" ? { clearAnniversary: true } : { clearBirthday: true };
+        await api(`/api/customers/${encodeURIComponent(phone)}`, {
+          method: "PATCH",
           body: JSON.stringify(payload)
         });
-        document.getElementById("setDashboardPassword").value = "";
+        loadDashboard();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function submitVisit(sendReviewNow) {
+      const msg = document.getElementById("visitMsg");
+      msg.className = "msg";
+      try {
+        const bm = document.getElementById("visitBirthMonth").value;
+        const bd = document.getElementById("visitBirthDay").value;
+        const am = document.getElementById("visitAnnivMonth").value;
+        const ad = document.getElementById("visitAnnivDay").value;
+        const res = await api("/api/visits", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("visitName").value,
+            phone: document.getElementById("visitPhone").value,
+            birthday: bm && bd ? `${bm}-${bd}` : "",
+            anniversary: am && ad ? `${am}-${ad}` : "",
+            dietPreference: document.getElementById("visitDiet").value,
+            isVip: document.getElementById("visitIsVip").checked,
+            delayMinutes: Number(document.getElementById("visitDelay").value || 5),
+            sendReviewNow
+          })
+        });
         msg.className = "msg ok";
-        msg.textContent = newPass
-          ? "Settings and new dashboard password saved!"
-          : "Personal settings saved!";
+        msg.textContent = `Saved: ${res.customer.name} (+${res.customer.phone})${res.customer.isVip ? " [👑 VIP]" : ""}`;
+        document.getElementById("visitForm").reset();
+        document.getElementById("visitDelay").value = 5;
         loadDashboard();
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = err.message;
       }
+    }
+
+    document.getElementById("visitForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitVisit(false);
     });
+    document.getElementById("sendReviewNowBtn").addEventListener("click", () => submitVisit(true));
 
     let selectedOfferImages = [];
 
@@ -872,7 +1268,7 @@
             <div class="saved-offer-item">
               <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
                 <strong>${esc(o.title)}</strong>
-                <span class="badge">${o.active ? "Active" : "Paused"} · ${(o.images || []).length} photo(s)</span>
+                <span class="badge ${o.active ? "green" : ""}">${o.active ? "Active" : "Paused"} · ${(o.images || []).length} photo(s)</span>
               </div>
               <div style="color:var(--muted); margin-top:4px; white-space:pre-wrap;">${esc(o.message)}</div>
               ${thumbs ? `<div class="saved-offer-thumbs">${thumbs}</div>` : ""}
@@ -890,9 +1286,13 @@
     async function broadcastSavedOffer(id) {
       const msg = document.getElementById("offerStatusMsg");
       try {
-        const res = await api(`/api/offers/${encodeURIComponent(id)}/broadcast`, { method: "POST" });
+        const segment = document.getElementById("offerSegment")?.value || "all";
+        const res = await api(`/api/offers/${encodeURIComponent(id)}/broadcast`, {
+          method: "POST",
+          body: JSON.stringify({ segment })
+        });
         msg.className = "msg ok";
-        msg.textContent = `Broadcast queued for ${res.queued || 0} customer(s)!`;
+        msg.textContent = `Broadcast [${segment}] queued for ${res.queued || 0} customer(s)!`;
         loadDashboard();
       } catch (err) {
         msg.className = "msg err";
@@ -919,19 +1319,21 @@
       const msg = document.getElementById("offerStatusMsg");
       msg.className = "msg";
       try {
+        const segment = document.getElementById("offerSegment")?.value || "all";
         const res = await api("/api/offers", {
           method: "POST",
           body: JSON.stringify({
             title: document.getElementById("offerTitle").value,
             message: document.getElementById("offerMsg").value,
             validUntil: document.getElementById("offerValid").value,
+            segment,
             images: selectedOfferImages,
             sendNow
           })
         });
         msg.className = "msg ok";
         msg.textContent = sendNow
-          ? `Offer saved (${selectedOfferImages.length} photo(s)) & queued for ${res.broadcast?.queued || 0} customer(s)!`
+          ? `Offer saved (${selectedOfferImages.length} photo(s)) & queued [${segment}] for ${res.broadcast?.queued || 0} customer(s)!`
           : `Offer saved (${selectedOfferImages.length} photo(s)).`;
         document.getElementById("offerForm").reset();
         selectedOfferImages = [];
@@ -949,7 +1351,270 @@
     });
     document.getElementById("saveOfferOnlyBtn").addEventListener("click", () => submitOffer(false));
 
+    document.getElementById("previewCelebrationsBtn").addEventListener("click", async () => {
+      const box = document.getElementById("monthEndPreviewBox");
+      const res = await api("/api/celebrations/preview");
+      box.textContent = res.count
+        ? `Upcoming within ${res.advanceDays} day(s): ${res.count} wish(es):\n` +
+          res.celebrations.map((c) => `• ${c.name} (+${c.phone}) — ${c.kind} in ${c.daysUntil} day(s) [${c.mmdd}]`).join("\n")
+        : `No Birthdays or Anniversaries due in the next ${res.advanceDays} day(s).`;
+    });
+
+    document.getElementById("sendCelebrationsBtn").addEventListener("click", async () => {
+      const box = document.getElementById("monthEndPreviewBox");
+      try {
+        const res = await api("/api/celebrations/send", { method: "POST" });
+        box.textContent = `Queued ${res.queued || 0} advance Birthday/Anniversary wish(es)!`;
+        loadDashboard();
+      } catch (err) {
+        box.textContent = err.message;
+      }
+    });
+
+    document.getElementById("previewFollowupsBtn").addEventListener("click", async () => {
+      const box = document.getElementById("monthEndPreviewBox");
+      const res = await api("/api/followups/preview");
+      box.textContent = res.count
+        ? `${res.count} inquiry lead(s) ready for 24h follow-up:\n` +
+          res.leads.map((c) => `• ${c.name} (+${c.phone})`).join("\n")
+        : `No pending 24h inquiry leads right now.`;
+    });
+
+    document.getElementById("sendFollowupsBtn").addEventListener("click", async () => {
+      const box = document.getElementById("monthEndPreviewBox");
+      try {
+        const res = await api("/api/followups/send", { method: "POST" });
+        box.textContent = `Queued ${res.queued || 0} smart inquiry follow-up(s)!`;
+        loadDashboard();
+      } catch (err) {
+        box.textContent = err.message;
+      }
+    });
+
+    document.getElementById("previewMonthEndBtn").addEventListener("click", async () => {
+      const box = document.getElementById("monthEndPreviewBox");
+      const res = await api("/api/reminders/month-end/preview");
+      box.textContent = res.count
+        ? `Month ${res.monthKey}: ${res.count} customer(s) have not visited this month:\n` +
+          res.customers.map((c) => `• ${c.name} (+${c.phone})`).join("\n")
+        : `Month ${res.monthKey}: No inactive customers remaining.`;
+    });
+
+    document.getElementById("sendMonthEndBtn").addEventListener("click", async () => {
+      const box = document.getElementById("monthEndPreviewBox");
+      try {
+        const res = await api("/api/reminders/month-end/send", { method: "POST" });
+        box.textContent = `Queued month-end reminder for ${res.queued} customer(s)!`;
+        loadDashboard();
+      } catch (err) {
+        box.textContent = err.message;
+      }
+    });
+
+    document.getElementById("chatTestBtn").addEventListener("click", async () => {
+      const out = document.getElementById("chatTestOutput");
+      const text = document.getElementById("chatTestInput").value.trim();
+      if (!text) return;
+      out.textContent = "Processing...";
+      try {
+        const res = await api("/api/chat/test", {
+          method: "POST",
+          body: JSON.stringify({ message: text })
+        });
+        out.textContent = `${res.reply}\n\n[Engine: ${res.engine}${res.aiError ? " | Note: " + res.aiError : ""}]`;
+      } catch (err) {
+        out.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    if (BIZ_ID) {
+      document.getElementById("saveCatalogBtn").addEventListener("click", async () => {
+        const msg = document.getElementById("catalogMsg");
+        try {
+          const res = await api("/api/catalog", {
+            method: "POST",
+            body: JSON.stringify({ text: document.getElementById("catalogTextInput").value })
+          });
+          msg.className = "msg ok";
+          msg.textContent = `Saved ${res.totalDishes} item(s) to catalog!`;
+          loadDashboard();
+        } catch (err) {
+          msg.className = "msg err";
+          msg.textContent = err.message;
+        }
+      });
+
+      document.getElementById("catalogPdfInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const msg = document.getElementById("catalogMsg");
+        if (file.size > 3 * 1024 * 1024) {
+          msg.className = "msg err";
+          msg.textContent = "PDF must be under 3 MB.";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const res = await api("/api/catalog/pdf", {
+              method: "POST",
+              body: JSON.stringify({ base64: reader.result })
+            });
+            msg.className = "msg ok";
+            msg.textContent = `Uploaded PDF brochure (${Math.round(res.size / 1024)} KB)!`;
+          } catch (err) {
+            msg.className = "msg err";
+            msg.textContent = err.message;
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function parseBlockedListPreview(raw) {
+      const out = [];
+      const seen = new Set();
+      for (const part of String(raw || "").split(/[\n,;]+/)) {
+        const digits = part.replace(/\D/g, "");
+        if (digits.length < 7) continue;
+        const norm = digits.length === 10 ? `91${digits}` : digits.startsWith("0") && digits.length === 11 ? `91${digits.slice(1)}` : digits;
+        if (!seen.has(norm)) {
+          seen.add(norm);
+          out.push(norm);
+        }
+      }
+      return out;
+    }
+
+    function updateBlockedCountLabel() {
+      const el = document.getElementById("blockedCountLabel");
+      const box = document.getElementById("setBlockedNumbers");
+      if (!el || !box) return;
+      const count = parseBlockedListPreview(box.value).length;
+      el.textContent = `${count} / 20`;
+      el.style.color = count > 20 ? "#f87171" : "";
+    }
+
+    document.getElementById("setBlockedNumbers").addEventListener("input", updateBlockedCountLabel);
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("settingsMsg");
+      try {
+        const blockedList = parseBlockedListPreview(document.getElementById("setBlockedNumbers").value);
+        if (blockedList.length > 20) {
+          msg.className = "msg err";
+          msg.textContent = `Maximum 20 blocked numbers allowed (currently ${blockedList.length}).`;
+          return;
+        }
+        const payload = {
+          autoReplyEnabled: document.getElementById("setAutoReply").value === "true",
+          blockedNumbers: document.getElementById("setBlockedNumbers").value,
+          ownerAlertPhone: document.getElementById("setOwnerAlertPhone").value.trim(),
+          smartReviewGateEnabled: document.getElementById("setSmartReviewGate").value === "true",
+          inquiryFollowupEnabled: document.getElementById("setInquiryFollowup").value === "true",
+          celebrationAdvanceDays: Number(document.getElementById("setCelebrationDays").value || 3),
+          loyaltyMilestoneEvery: Number(document.getElementById("setLoyaltyEvery").value || 5),
+          missedCallWebhookKey: document.getElementById("setMissedCallKey").value.trim(),
+          googleReviewUrl: document.getElementById("setReviewUrl").value,
+          aiProvider: document.getElementById("setAiProvider").value,
+          geminiApiKey: document.getElementById("setGeminiKey").value,
+          groqApiKey: document.getElementById("setGroqKey").value
+        };
+        if (BIZ_ID) {
+          payload.restaurantName = document.getElementById("setBizName").value.trim();
+          payload.restaurantLocation = document.getElementById("setBizLocation").value.trim();
+          payload.restaurantPhone = document.getElementById("setBizPhone").value.trim();
+          payload.restaurantHours = document.getElementById("setBizHours").value.trim();
+          payload.customWelcomeMessage = document.getElementById("setCustomWelcome").value;
+        } else {
+          const newPass = document.getElementById("setDashboardPassword").value.trim();
+          if (newPass) payload.dashboardPassword = newPass;
+        }
+
+        await api("/api/settings", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        if (!BIZ_ID) document.getElementById("setDashboardPassword").value = "";
+        msg.className = "msg ok";
+        msg.textContent = "Settings saved!";
+        loadDashboard();
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err.message;
+      }
+    });
+
     document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+
+    function setPanelOpen(panelId, shouldOpen) {
+      const panel = document.getElementById(panelId);
+      const btn = document.querySelector(`[data-panel-target="${panelId}"]`);
+      if (!panel) return;
+      panel.hidden = !shouldOpen;
+      if (btn) {
+        btn.classList.toggle("is-open", shouldOpen);
+        btn.setAttribute("aria-expanded", String(shouldOpen));
+        const chev = btn.querySelector(".chev");
+        if (chev) chev.textContent = shouldOpen ? "Hide ▴" : "Open ▾";
+      }
+      if (shouldOpen) {
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    document.querySelectorAll("[data-panel-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-panel-target");
+        const panel = document.getElementById(targetId);
+        if (!panel) return;
+        setPanelOpen(targetId, panel.hidden);
+      });
+    });
+
+    document.querySelectorAll("[data-panel-close]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setPanelOpen(btn.getAttribute("data-panel-close"), false);
+      });
+    });
+
+    const toggleOfferPhotosBtn = document.getElementById("toggleOfferPhotosBtn");
+    const offerPhotosSection = document.getElementById("offerPhotosSection");
+    if (toggleOfferPhotosBtn && offerPhotosSection) {
+      toggleOfferPhotosBtn.addEventListener("click", () => {
+        const nextOpen = offerPhotosSection.hidden;
+        offerPhotosSection.hidden = !nextOpen;
+        toggleOfferPhotosBtn.setAttribute("aria-expanded", String(nextOpen));
+        toggleOfferPhotosBtn.textContent = `📸 Add / Manage Photos (${selectedOfferImages.length} / 4) ${nextOpen ? "▴" : "▾"}`;
+      });
+    }
+
+    const quickVipForm = document.getElementById("quickVipForm");
+    if (quickVipForm) {
+      quickVipForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById("quickVipMsg");
+        msg.className = "msg";
+        try {
+          const res = await api("/api/visits", {
+            method: "POST",
+            body: JSON.stringify({
+              name: document.getElementById("quickVipName").value,
+              phone: document.getElementById("quickVipPhone").value,
+              isVip: true
+            })
+          });
+          msg.className = "msg ok";
+          msg.textContent = `👑 ${res.customer.name} (+${res.customer.phone}) marked as VIP! VIP WhatsApp welcome queued.`;
+          quickVipForm.reset();
+          loadDashboard();
+        } catch (err) {
+          msg.className = "msg err";
+          msg.textContent = err.message;
+        }
+      });
+    }
 
     loadSettings();
     loadDashboard();
